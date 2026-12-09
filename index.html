@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>UKP 2026 CAT Trainer — 1.000 Soal, Drill Hitungan &amp; AI Gemini</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f8fafc; color: #0f172a; padding-bottom: 5rem; }
+    @media (min-width: 768px) { body { padding-bottom: 1.5rem; } }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .backdrop-blur-xs { backdrop-filter: blur(4px); }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- ==================== DESKTOP TOP NAV ==================== -->
+  <header id="top-nav" class="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <img src="./icon.svg" alt="UKP 2026" class="w-9 h-9 rounded-xl shadow-xs" />
+        <div>
+          <div class="font-extrabold text-sm sm:text-base text-[#1e3a8a] leading-tight">UKP 2026 CAT Trainer</div>
+          <div class="text-[11px] text-slate-500">Standar Regulasi Per Oktober 2026</div>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-1.5">
+        <button data-nav-tab="home" data-nav-kind="top" onclick="App.switchTab('home')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">Beranda &amp; CAT</button>
+        <button data-nav-tab="drill" data-nav-kind="top" onclick="App.switchTab('drill')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">Drill Hitungan ∞</button>
+        <button data-nav-tab="ai" data-nav-kind="top" onclick="App.switchTab('ai')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">AI Gemini</button>
+        <button data-nav-tab="materi" data-nav-kind="top" onclick="App.switchTab('materi')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">Materi &amp; Cheat Sheet</button>
+      </nav>
+
+      <button onclick="App.toggleCalculator(true)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+        🧮 Kalkulator
+      </button>
+    </div>
+  </header>
+
+  <!-- Error Banner -->
+  <div id="load-error-banner" class="hidden max-w-6xl mx-auto px-4 sm:px-6 mt-4">
+    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-medium" id="load-error-text"></div>
+  </div>
+
+  <!-- ==================== VIEW: HOME ==================== -->
+  <main id="view-home" class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Hero -->
+    <section class="bg-gradient-to-br from-[#1e3a8a] via-indigo-900 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-indigo-100 mb-3">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Tingkat A &amp; B · Regulasi Okt 2026 (PMK 131/2024 · PP 20/2026 · PMK 28/2026 · PMK 15/2025 · UU 1/2026)
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Persiapan CAT UKP Kemenkeu 2026</h1>
+          <p class="text-indigo-100/90 mt-2 text-xs sm:text-sm max-w-2xl leading-relaxed">
+            Bank 1.000 soal terverifikasi, drill hitungan pajak unlimited tanpa kuota, pembaca materi lengkap, serta generator soal &amp; tutor AI Gemini gratis (Hydrogen + Google Search) yang aktif 24 jam di HP Anda.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0">
+          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] text-indigo-200">Total Bank Soal</div>
+            <div id="stat-total-questions" class="text-lg font-extrabold">1.000</div>
+          </div>
+          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] text-indigo-200">Soal AI Pribadi</div>
+            <div id="stat-ai-questions" class="text-lg font-extrabold text-amber-300">0</div>
+          </div>
+          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] text-indigo-200">Sudah Dikerjakan</div>
+            <div id="stat-attempted" class="text-lg font-extrabold">0/1000</div>
+          </div>
+          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] text-indigo-200">Akurasi Riwayat</div>
+            <div id="stat-accuracy" class="text-lg font-extrabold text-emerald-300">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resume Banner -->
+      <div id="resume-banner" class="hidden mt-5 bg-amber-500/20 border border-amber-300/40 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs sm:text-sm">
+          <span class="font-bold text-amber-200">Progres Tersimpan Ditemukan:</span>
+          <span id="resume-info" class="text-white/95 ml-1"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="App.resumeSavedSession()" class="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs transition">Lanjutkan</button>
+          <button onclick="App.openConfirmReset()" class="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mode CAT & Pilihan Utama -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Mode Simulasi &amp; Latihan</h2>
+          <p class="text-xs text-slate-500">Pilih paket ujian CAT 100 soal, fokus klaster kelemahan, atau filter bab secara bebas.</p>
+        </div>
+        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
+          <input type="checkbox" id="toggle-shuffle" class="w-4 h-4 rounded text-[#1e3a8a]" />
+          <span class="text-xs font-semibold text-slate-700">Acak Urutan Soal</span>
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+        <!-- Card 1: CAT 100 Soal (10 Paket + Acak) -->
+        <div class="rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-5 flex flex-col justify-between">
+          <div>
+            <span class="inline-block px-2.5 py-1 rounded-md bg-[#1e3a8a] text-white text-[11px] font-bold mb-2.5">Mode Ujian Asli · 180 Menit</span>
+            <h3 class="font-bold text-slate-900 text-base">Simulasi CAT 100 Soal</h3>
+            <p class="text-xs text-slate-600 mt-1 mb-3 leading-relaxed">Tersedia 10 paket penuh (1.000 soal) atau paket acak campuran. Nilai &amp; pembahasan tampil setelah selesai.</p>
+            <select id="cat-packet-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 mb-3"></select>
+          </div>
+          <button onclick="App.startCatMode()" class="w-full py-2.5 px-4 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm transition">
+            Mulai Simulasi CAT →
+          </button>
+        </div>
+
+        <!-- Card 2: Fokus 5 Klaster Kelemahan -->
+        <div class="rounded-2xl border border-rose-200 bg-rose-50/40 p-5 flex flex-col justify-between">
+          <div>
+            <span class="inline-block px-2.5 py-1 rounded-md bg-rose-700 text-white text-[11px] font-bold mb-2.5">Prioritas Perbaikan</span>
+            <h3 class="font-bold text-slate-900 text-base">Fokus 5 Klaster Kelemahan</h3>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              Kumpulan <span id="weakness-count" class="font-bold text-rose-700">0</span> soal jebakan inti (Bea Meterai 15-15, SPHP 5 HK, 17D PMK 28/2026, PBB 0,2%, PH &amp; Final 0,5%, KMS 2,2%, PPh 22 BBM).
+            </p>
+          </div>
+          <div class="space-y-2 mt-4">
+            <button onclick="App.startWeaknessMode()" class="w-full py-2.5 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs sm:text-sm transition">
+              Latih Klaster Kelemahan →
+            </button>
+            <button onclick="App.startWrongReviewQuiz()" class="w-full py-2 px-4 rounded-xl border border-rose-300 bg-white hover:bg-rose-50 text-rose-800 font-semibold text-xs transition">
+              Ulangi Soal Pernah Salah (<span id="stat-wrong-pool">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <!-- Card 3: Quick Shortcuts ke Drill & AI -->
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 flex flex-col justify-between">
+          <div>
+            <span class="inline-block px-2.5 py-1 rounded-md bg-emerald-700 text-white text-[11px] font-bold mb-2.5">Tanpa Batas Kuota</span>
+            <h3 class="font-bold text-slate-900 text-base">Drill Hitungan &amp; AI Gemini</h3>
+            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+              Latih hitungan pajak angka acak sepuasnya secara offline (gratis 100%) atau buat soal baru pakai Gemini 4 Hydrogen + Google Search.
+            </p>
+          </div>
+          <div class="space-y-2 mt-4">
+            <button onclick="App.switchTab('drill')" class="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm transition">
+              Buka Drill Hitungan ∞ →
+            </button>
+            <button onclick="App.switchTab('ai')" class="w-full py-2 px-4 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-900 font-semibold text-xs transition">
+              Generate Soal via AI Gemini
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Latihan Kustom Filter -->
+      <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 mb-6">
+        <h3 class="font-bold text-sm text-slate-800 mb-3">Latihan Kustom (Filter Bab, Tingkat, &amp; Riwayat)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <select id="custom-chapter-select" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800"></select>
+          <select id="custom-level-select" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800">
+            <option value="ALL">Tingkat A &amp; B</option>
+            <option value="A">Khusus Tingkat A</option>
+            <option value="B">Khusus Tingkat B</option>
+          </select>
+          <select id="custom-type-select" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800">
+            <option value="ALL">Semua Jenis Soal</option>
+            <option value="hitungan">Soal Hitungan</option>
+            <option value="kasus">Studi Kasus</option>
+            <option value="konsep">Konsep &amp; Regulasi</option>
+            <option value="jebakan">Jebakan Ujian</option>
+          </select>
+          <select id="custom-focus-select" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800">
+            <option value="all">Semua Soal Cocok</option>
+            <option value="unseen">Belum Pernah Dikerjakan</option>
+            <option value="wrong">Pernah Dijawab Salah</option>
+            <option value="ai">Khusus Soal Buatan AI</option>
+          </select>
+          <div class="flex gap-2">
+            <select id="custom-count-select" class="w-24 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800">
+              <option value="10">10 soal</option>
+              <option value="20" selected>20 soal</option>
+              <option value="50">50 soal</option>
+              <option value="100">100 soal</option>
+            </select>
+            <button onclick="App.startCustomPractice()" class="flex-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-3 py-2 transition">
+              Mulai
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Latihan Per Bab -->
+      <div>
+        <h3 class="font-bold text-sm text-slate-800 mb-3">Latihan Cepat Per Bab (30 Soal + Pembahasan Langsung)</h3>
+        <div id="chapter-buttons" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== VIEW: DRILL HITUNGAN UNLIMITED ==================== -->
+  <section id="view-drill" class="hidden max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold mb-1">100% Gratis · Tanpa Batas · Offline</span>
+          <h2 class="text-xl font-extrabold text-slate-900">Drill Hitungan Pajak Unlimited</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Angka selalu di-generate baru secara matematis (Bea Meterai, Bunga KUP, Keberatan/Banding, PBB-P5L, OP/PH, Pasal 31E, PPh 22/23, PPN KMS/PMK 131).</p>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-center">
+            <div class="text-[10px] font-bold text-slate-500 uppercase">Skor</div>
+            <div id="drill-stat-score" class="text-base font-extrabold text-[#1e3a8a]">0/0</div>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-center">
+            <div class="text-[10px] font-bold text-amber-700 uppercase">Streak</div>
+            <div id="drill-stat-streak" class="text-base font-extrabold text-amber-800">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 mt-4 mb-5">
+        <select id="drill-chapter-select" onchange="App.nextDrillQuestion()" class="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800"></select>
+        <button onclick="App.nextDrillQuestion()" class="px-4 py-2 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm transition">
+          🎲 Buat Soal Baru
+        </button>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span id="drill-chapter-badge" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-900 text-xs font-bold">Topik</span>
+        </div>
+        <p id="drill-text" class="text-sm sm:text-base font-medium text-slate-900 leading-relaxed mb-5"></p>
+        <div id="drill-options" class="space-y-2.5"></div>
+
+        <div id="drill-feedback" class="hidden mt-5 p-4 rounded-xl border">
+          <div id="drill-fb-title"></div>
+          <p id="drill-fb-exp" class="text-xs sm:text-sm text-slate-700 leading-relaxed mb-3"></p>
+          <button onclick="App.nextDrillQuestion()" class="px-4 py-2 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs transition">
+            Soal Hitungan Berikutnya →
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW: AI GEMINI & ANTIGRAVITY REMOTE ==================== -->
+  <section id="view-ai" class="hidden max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <!-- Config API Key & Model -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Generator Soal &amp; Tutor AI Gemini</h2>
+          <p class="text-xs text-slate-500">Berjalan langsung di HP lewat API Key gratis Google AI Studio (tersimpan hanya di browser Anda).</p>
+        </div>
+        <span id="ai-key-status">Belum Diisi</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 mb-3">
+        <div class="md:col-span-6">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Gemini API Key (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-indigo-700 underline">Ambil gratis di Google AI Studio ↗</a>)</label>
+          <div class="flex gap-2">
+            <input id="ai-api-key-input" type="password" placeholder="AIzaSy..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            <button onclick="App.saveApiKey()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition shrink-0">Simpan</button>
+          </div>
+          <p id="ai-key-feedback" class="hidden text-xs text-emerald-700 font-medium mt-1"></p>
+        </div>
+
+        <div class="md:col-span-4">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Model Gemini</label>
+          <select id="ai-model-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-800"></select>
+        </div>
+
+        <div class="md:col-span-2 flex items-end">
+          <label class="w-full flex items-center gap-2 cursor-pointer select-none bg-indigo-50/70 border border-indigo-200 rounded-xl px-3 py-2">
+            <input id="ai-search-toggle" type="checkbox" checked class="w-4 h-4 rounded text-[#1e3a8a]" />
+            <span class="text-xs font-bold text-indigo-900">Google Search</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+        <strong>Info Kuota Gratis vs Berbayar:</strong> <code>gemini-4-hydrogen</code> + fitur <strong>Google Search Grounding</strong> (hingga 5.000 pencarian/bulan) <strong>GRATIS</strong> di Gemini API Google AI Studio.
+        Sedangkan <code>gemini-4-neon</code> dan <code>gemini-4-carbon</code> di API langsung memerlukan billing berbayar.
+        Untuk memakai <strong>Neon / Carbon</strong> tanpa bayar API terpisah, buka repo GitHub project ini di <strong>Antigravity Remote</strong> (<a href="https://antigravity.google.com" target="_blank" rel="noopener" class="text-indigo-700 underline">antigravity.google.com</a>) dari browser HP Anda — lalu minta agent menambah ratusan soal ke <code>data/questions.json</code>!
+      </div>
+    </div>
+
+    <!-- Generator & Tutor Card -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <div class="flex gap-2 mb-5">
+        <button id="ai-subbtn-generate" onclick="App.switchAiSubTab('generate')">✨ Generate Soal Baru</button>
+        <button id="ai-subbtn-tutor" onclick="App.switchAiSubTab('tutor')">💬 Tutor &amp; Riset Regulasi</button>
+      </div>
+
+      <!-- Subtab: Generate Soal -->
+      <div id="ai-panel-generate" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Bab Target</label>
+            <select id="ai-gen-chapter" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tingkat</label>
+            <select id="ai-gen-level" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800">
+              <option value="A & B">Tingkat A &amp; B</option>
+              <option value="A">Tingkat A</option>
+              <option value="B">Tingkat B</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Soal per Klik</label>
+            <select id="ai-gen-count" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800">
+              <option value="5" selected>5 soal</option>
+              <option value="10">10 soal</option>
+              <option value="15">15 soal</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Fokus Topik / Kata Kunci (Opsional)</label>
+          <input id="ai-gen-topic" type="text" placeholder="Contoh: PMK 28/2026 restitusi 17D, Pisah Harta K/I/2, PPN 11/12, atau PPh 22 BBM" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+
+        <button id="btn-ai-generate" onclick="App.runAiGenerate()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm transition disabled:opacity-50">
+          Generate &amp; Simpan ke Bank Soal AI →
+        </button>
+
+        <div id="ai-gen-status" class="hidden p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-900"></div>
+        <div id="ai-gen-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800"></div>
+        <div id="ai-gen-citations" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200"></div>
+      </div>
+
+      <!-- Subtab: Tutor -->
+      <div id="ai-panel-tutor" class="hidden space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Tanyakan Konsep, Dasar Hukum 2026, atau Bedah Soal</label>
+          <textarea id="ai-tutor-input" rows="3" placeholder="Contoh: Bagaimana cara hitung PPh Badan Pasal 31E jika omzet Rp18 M dan PKP Rp2 M, atau cek aturan PMK 71/2026 PBB?" class="w-full rounded-xl border border-slate-300 p-3 text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+        </div>
+        <button id="btn-ai-tutor" onclick="App.runAiTutor()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm transition disabled:opacity-50">
+          Tanya AI + Cek Pencarian Google →
+        </button>
+        <div id="ai-tutor-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800"></div>
+        <div id="ai-tutor-answer" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200"></div>
+        <div id="ai-tutor-citations" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200"></div>
+      </div>
+    </div>
+
+    <!-- Bank Soal AI Pribadi -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Bank Soal AI Pribadi (<span id="ai-bank-count">0 soal</span>)</h3>
+          <p class="text-xs text-slate-500">Tersimpan lokal di HP/browser Anda dan otomatis ikut masuk ke pool latihan.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="App.startAiBankQuiz()" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition">Latih Soal AI</button>
+          <button onclick="App.exportAiJson()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">Ekspor JSON</button>
+          <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition cursor-pointer">
+            Impor JSON <input type="file" accept=".json" onchange="App.importAiJson(event)" class="hidden" />
+          </label>
+          <button onclick="App.clearAiBank()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs transition">Hapus Semua</button>
+        </div>
+      </div>
+      <div id="ai-bank-list" class="space-y-2.5 max-h-96 overflow-y-auto custom-scroll pr-1"></div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW: MATERI & CHEAT SHEET ==================== -->
+  <section id="view-materi" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Sidebar Daftar Modul -->
+      <aside class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 lg:sticky lg:top-20 space-y-3">
+        <div>
+          <h2 class="font-extrabold text-base text-slate-900">Materi &amp; Cheat Sheet UKP</h2>
+          <p class="text-xs text-slate-500">Cari pasal, tarif, atau regulasi 2026 di semua modul.</p>
+        </div>
+        <input id="materi-search" type="search" placeholder="Cari kata kunci (misal: PMK 28/2026, TER, 31E, KMS)..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        <select id="materi-mobile-select" onchange="App.selectMaterial(this.value)" class="lg:hidden w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"></select>
+        <div id="materi-list" class="hidden lg:block space-y-2 max-h-[62vh] overflow-y-auto custom-scroll pr-1"></div>
+      </aside>
+
+      <!-- Konten Modul -->
+      <article class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-7">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
+          <div>
+            <div id="materi-doc-meta" class="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-0.5">Ringkasan 2026</div>
+            <h1 id="materi-doc-title" class="text-lg sm:text-2xl font-extrabold text-slate-900">Memuat materi...</h1>
+          </div>
+          <button id="btn-materi-bookmark" onclick="App.toggleMateriBookmark()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition">
+            ☆ Simpan Bookmark
+          </button>
+        </div>
+        <div id="materi-doc-body" class="prose-sm max-w-none"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW: QUIZ RUNNER ==================== -->
+  <section id="view-quiz" class="hidden min-h-screen flex flex-col">
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button onclick="App.openConfirmHome()" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 shrink-0">← Beranda</button>
+          <div class="truncate">
+            <div id="quiz-mode-title" class="text-xs sm:text-sm font-bold text-slate-900 truncate">Simulasi CAT</div>
+            <div id="mobile-progress-label" class="text-[11px] text-slate-500">0/100 Terjawab</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <div id="quiz-timer" class="font-mono font-bold text-sm sm:text-base px-3 py-1.5 rounded-lg bg-slate-100 text-[#1e3a8a]">03:00:00</div>
+          <button id="btn-pause" onclick="App.togglePause()" class="hidden sm:inline-flex px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700">⏸ Jeda</button>
+          <button onclick="App.toggleCalculator(true)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">🧮</button>
+          <button onclick="App.toggleMobileNav(true)" class="lg:hidden px-3 py-1.5 rounded-lg bg-indigo-50 text-[#1e3a8a] text-xs font-bold">Nomor</button>
+          <button onclick="App.openConfirmFinish()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition">Selesai</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start flex-1">
+      <main class="lg:col-span-8 xl:col-span-9 bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-7 relative">
+        <div id="pause-overlay" class="hidden absolute inset-0 z-20 bg-white/95 backdrop-blur-xs rounded-2xl flex flex-col items-center justify-center p-6 text-center">
+          <div class="text-3xl mb-2">⏸</div>
+          <h3 class="text-xl font-bold text-slate-900 mb-1">Sesi Dijeda</h3>
+          <p class="text-sm text-slate-500 mb-4">Timer dihentikan sementara dan soal disembunyikan.</p>
+          <button onclick="App.togglePause()" class="px-5 py-2.5 rounded-xl bg-[#1e3a8a] text-white font-bold text-sm">Lanjutkan Mengerjakan</button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="q-number-badge" class="px-3 py-1 rounded-lg bg-[#1e3a8a] text-white text-xs font-bold">Soal 1 / 100</span>
+            <span id="q-chapter-badge" class="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-800 text-xs font-semibold">Bab</span>
+            <span id="q-cluster-badge" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Klaster</span>
+            <span id="q-ai-badge" class="hidden px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold">Soal AI</span>
+          </div>
+        </div>
+
+        <div id="q-text" class="text-slate-900 text-sm sm:text-base leading-relaxed font-medium mb-6"></div>
+        <div id="q-options" class="space-y-2.5 mb-6"></div>
+
+        <div id="q-instant-feedback" class="hidden mb-6 p-4 rounded-xl border">
+          <div id="fb-status"></div>
+          <p id="fb-explanation" class="text-xs sm:text-sm text-slate-700 leading-relaxed"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-4 border-t border-slate-100">
+          <button id="btn-prev" onclick="App.prevQuestion()" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm disabled:opacity-40">← Sebelumnya</button>
+          <button id="btn-flag" onclick="App.toggleFlag()" class="px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 font-semibold text-xs sm:text-sm flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="flag-label">Tandai Ragu-Ragu</span>
+          </button>
+          <button id="btn-next" onclick="App.nextQuestion()" class="px-4 py-2.5 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm">Berikutnya →</button>
+        </div>
+      </main>
+
+      <aside class="hidden lg:block lg:col-span-4 xl:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sticky top-20">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-sm text-slate-800">Navigasi Nomor</h3>
+          <span id="nav-summary" class="text-xs font-bold text-slate-500">0/100</span>
+        </div>
+        <div id="nav-grid-desktop" class="grid grid-cols-5 gap-1.5 max-h-[55vh] overflow-y-auto custom-scroll pr-1 mb-4"></div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 pt-3 border-t border-slate-100">
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-100 border border-slate-300"></span> Belum</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-[#1e3a8a]"></span> Dijawab</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-400"></span> Ragu-Ragu</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-600"></span> Benar</div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Mobile Nav Drawer -->
+  <div id="mobile-nav-drawer" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end">
+    <div class="w-80 max-w-[85vw] bg-white h-full p-5 flex flex-col shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-base text-slate-800">Navigasi Nomor</h3>
+        <button onclick="App.toggleMobileNav(false)" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">✕</button>
+      </div>
+      <div id="nav-grid-mobile" class="grid grid-cols-5 gap-2 overflow-y-auto custom-scroll flex-1 content-start"></div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW: RESULT ==================== -->
+  <section id="view-result" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span id="res-status-badge">STATUS</span>
+          <h1 class="text-2xl font-extrabold text-slate-900">Hasil &amp; Diagnosis UKP 2026</h1>
+          <p id="res-subtitle" class="text-xs sm:text-sm text-slate-500 mt-1"></p>
+        </div>
+        <div class="text-center bg-slate-50 border border-slate-200 rounded-2xl px-6 py-3 shrink-0">
+          <div class="text-xs font-semibold text-slate-500 uppercase">Skor Akhir</div>
+          <div id="res-score" class="text-4xl font-extrabold text-[#1e3a8a]">0</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
+          <div class="text-xs font-semibold text-emerald-700">Benar</div>
+          <div id="res-correct" class="text-2xl font-bold text-emerald-800">0</div>
+        </div>
+        <div class="rounded-xl bg-rose-50 border border-rose-200 p-3.5">
+          <div class="text-xs font-semibold text-rose-700">Salah</div>
+          <div id="res-wrong" class="text-2xl font-bold text-rose-800">0</div>
+        </div>
+        <div class="rounded-xl bg-slate-100 border border-slate-200 p-3.5">
+          <div class="text-xs font-semibold text-slate-600">Kosong</div>
+          <div id="res-blank" class="text-2xl font-bold text-slate-800">0</div>
+        </div>
+        <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3.5">
+          <div class="text-xs font-semibold text-indigo-700">Waktu</div>
+          <div id="res-time" class="text-2xl font-bold text-[#1e3a8a]">00:00</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2.5 mt-5 pt-5 border-t border-slate-100">
+        <button onclick="App.switchTab('home')" class="px-4 py-2.5 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm">← Kembali ke Beranda</button>
+        <button id="btn-retry-wrong" onclick="App.retryWrongQuestions()" class="px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs sm:text-sm">Ulangi Soal Salah &amp; Kosong</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5">
+        <h2 class="font-bold text-base text-slate-900 mb-3">Akurasi per Bab</h2>
+        <div id="res-chapter-breakdown" class="space-y-3"></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5">
+        <h2 class="font-bold text-base text-slate-900 mb-3">Diagnosis 5 Klaster Kelemahan</h2>
+        <div id="res-cluster-breakdown" class="space-y-2.5"></div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="font-bold text-base text-slate-900">Pembahasan Soal</h2>
+        <div class="flex gap-1.5">
+          <button data-rev-btn="all" onclick="App.filterReview('all')">Semua</button>
+          <button data-rev-btn="wrong" onclick="App.filterReview('wrong')">Salah/Kosong</button>
+          <button data-rev-btn="flagged" onclick="App.filterReview('flagged')">Ragu-Ragu</button>
+        </div>
+      </div>
+      <div id="res-review-list" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <!-- ==================== MOBILE BOTTOM NAV ==================== -->
+  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-slate-200 grid grid-cols-4 px-1 py-1.5">
+    <button data-nav-tab="home" data-nav-kind="bottom" onclick="App.switchTab('home')" class="flex flex-col items-center justify-center py-1 text-[11px] font-semibold">
+      <span class="text-base leading-none mb-0.5">🏠</span><span>Beranda</span>
+    </button>
+    <button data-nav-tab="drill" data-nav-kind="bottom" onclick="App.switchTab('drill')" class="flex flex-col items-center justify-center py-1 text-[11px] font-semibold">
+      <span class="text-base leading-none mb-0.5">🧮</span><span>Drill ∞</span>
+    </button>
+    <button data-nav-tab="ai" data-nav-kind="bottom" onclick="App.switchTab('ai')" class="flex flex-col items-center justify-center py-1 text-[11px] font-semibold">
+      <span class="text-base leading-none mb-0.5">✨</span><span>AI Gemini</span>
+    </button>
+    <button data-nav-tab="materi" data-nav-kind="bottom" onclick="App.switchTab('materi')" class="flex flex-col items-center justify-center py-1 text-[11px] font-semibold">
+      <span class="text-base leading-none mb-0.5">📚</span><span>Materi</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL KALKULATOR ==================== -->
+  <div id="modal-calc" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="bg-[#1e3a8a] text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm">Kalkulator Hitung Cepat</h3>
+        <button onclick="App.toggleCalculator(false)" class="text-white/80 hover:text-white font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="bg-slate-100 rounded-xl p-3 text-right">
+          <div id="calc-expr" class="text-xs text-slate-500 min-h-[1rem] font-mono"></div>
+          <div id="calc-display" class="text-2xl font-bold text-slate-900 font-mono overflow-x-auto">0</div>
+        </div>
+        <div class="grid grid-cols-4 gap-2 text-sm font-bold">
+          <button onclick="App.calcClear()" class="py-2.5 rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200">C</button>
+          <button onclick="App.calcBack()" class="py-2.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">⌫</button>
+          <button onclick="App.calcInput('%')" class="py-2.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200">%</button>
+          <button onclick="App.calcInput('/')" class="py-2.5 rounded-lg bg-indigo-100 text-[#1e3a8a] hover:bg-indigo-200">÷</button>
+          <button onclick="App.calcInput('7')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">7</button>
+          <button onclick="App.calcInput('8')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">8</button>
+          <button onclick="App.calcInput('9')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">9</button>
+          <button onclick="App.calcInput('*')" class="py-2.5 rounded-lg bg-indigo-100 text-[#1e3a8a] hover:bg-indigo-200">×</button>
+          <button onclick="App.calcInput('4')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">4</button>
+          <button onclick="App.calcInput('5')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">5</button>
+          <button onclick="App.calcInput('6')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">6</button>
+          <button onclick="App.calcInput('-')" class="py-2.5 rounded-lg bg-indigo-100 text-[#1e3a8a] hover:bg-indigo-200">−</button>
+          <button onclick="App.calcInput('1')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">1</button>
+          <button onclick="App.calcInput('2')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">2</button>
+          <button onclick="App.calcInput('3')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">3</button>
+          <button onclick="App.calcInput('+')" class="py-2.5 rounded-lg bg-indigo-100 text-[#1e3a8a] hover:bg-indigo-200">+</button>
+          <button onclick="App.calcInput('000')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">000</button>
+          <button onclick="App.calcInput('0')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">0</button>
+          <button onclick="App.calcInput('.')" class="py-2.5 rounded-lg bg-slate-50 border border-slate-200">.</button>
+          <button onclick="App.calcEval()" class="py-2.5 rounded-lg bg-[#1e3a8a] text-white">=</button>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Coretan Angka (Sementara)</label>
+          <textarea id="calc-notes" rows="2" placeholder="Contoh: PKP 383 jt -> 5%x60 + 15%x190 + 25%x133..." class="w-full rounded-xl border border-slate-300 p-2 text-xs focus:outline-none"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL KONFIRMASI ==================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-6">
+      <h3 id="confirm-title" class="font-bold text-lg text-slate-900 mb-2">Konfirmasi</h3>
+      <p id="confirm-msg" class="text-sm text-slate-600 mb-5 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="App.closeConfirm()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm">Batal</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/markdown-render.js"></script>
+  <script src="./js/drill-engine.js"></script>
+  <script src="./js/gemini-client.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
