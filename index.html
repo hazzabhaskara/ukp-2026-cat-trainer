@@ -36,6 +36,7 @@
 
       <nav class="hidden md:flex items-center gap-1.5">
         <button data-nav-tab="home" data-nav-kind="top" onclick="App.switchTab('home')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">Beranda &amp; CAT</button>
+        <button data-nav-tab="progress" data-nav-kind="top" onclick="App.switchTab('progress')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">Progress &amp; Riwayat</button>
         <button data-nav-tab="drill" data-nav-kind="top" onclick="App.switchTab('drill')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">Drill Hitungan ∞</button>
         <button data-nav-tab="ai" data-nav-kind="top" onclick="App.switchTab('ai')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">AI Gemini</button>
         <button data-nav-tab="materi" data-nav-kind="top" onclick="App.switchTab('materi')" class="px-3.5 py-2 rounded-xl text-xs font-semibold transition">Materi &amp; Cheat Sheet</button>
@@ -68,14 +69,10 @@
           </p>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2.5 shrink-0">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-2.5 shrink-0">
           <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
             <div class="text-[11px] text-indigo-200">Total Bank Soal</div>
             <div id="stat-total-questions" class="text-lg font-extrabold">1.000</div>
-          </div>
-          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
-            <div class="text-[11px] text-indigo-200">Soal AI Pribadi</div>
-            <div id="stat-ai-questions" class="text-lg font-extrabold text-amber-300">0</div>
           </div>
           <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
             <div class="text-[11px] text-indigo-200">Sudah Dikerjakan</div>
@@ -84,6 +81,18 @@
           <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
             <div class="text-[11px] text-indigo-200">Akurasi Riwayat</div>
             <div id="stat-accuracy" class="text-lg font-extrabold text-emerald-300">—</div>
+          </div>
+          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5 cursor-pointer hover:bg-white/15 transition" onclick="App.switchTab('progress')">
+            <div class="text-[11px] text-indigo-200">Ujian Selesai ↗</div>
+            <div id="stat-exams-done" class="text-lg font-extrabold text-sky-300">0</div>
+          </div>
+          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5 cursor-pointer hover:bg-white/15 transition" onclick="App.switchTab('progress')">
+            <div class="text-[11px] text-indigo-200">Skor Terbaik ↗</div>
+            <div id="stat-best-score" class="text-lg font-extrabold text-amber-300">—</div>
+          </div>
+          <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
+            <div class="text-[11px] text-indigo-200">Soal AI Pribadi</div>
+            <div id="stat-ai-questions" class="text-lg font-extrabold text-indigo-100">0</div>
           </div>
         </div>
       </div>
@@ -167,6 +176,15 @@
         </div>
       </div>
 
+      <!-- Status Penyelesaian Paket CAT 1-10 -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h3 class="font-bold text-sm text-slate-800">Status Paket CAT 1–10 (Klik untuk Ujian)</h3>
+          <button onclick="App.switchTab('progress')" class="text-xs font-bold text-[#1e3a8a] hover:underline">Lihat Riwayat Lengkap →</button>
+        </div>
+        <div id="cat-packet-grid" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2"></div>
+      </div>
+
       <!-- Latihan Kustom Filter -->
       <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 mb-6">
         <h3 class="font-bold text-sm text-slate-800 mb-3">Latihan Kustom (Filter Bab, Tingkat, &amp; Riwayat)</h3>
@@ -212,6 +230,80 @@
     </section>
   </main>
 
+  <!-- ==================== VIEW: PROGRESS & RIWAYAT ==================== -->
+  <section id="view-progress" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900">Progress &amp; Riwayat Ujian UKP 2026</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Memantau perkembangan skor, penguasaan per bab, soal yang sudah diuji, dan backup lintas perangkat.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="App.exportProgressBackup()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition">⬇ Backup Progres (JSON)</button>
+          <label class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[#1e3a8a] font-bold text-xs transition cursor-pointer">
+            ⬆ Pulihkan Backup <input type="file" accept=".json" onchange="App.importProgressBackup(event)" class="hidden" />
+          </label>
+          <button onclick="App.confirmResetAllProgress()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-semibold text-xs transition">Reset Progres</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+        <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-4">
+          <div class="text-xs font-semibold text-indigo-800">Total Sesi Selesai</div>
+          <div id="prog-exams-done" class="text-2xl font-extrabold text-[#1e3a8a] mt-0.5">0</div>
+          <div id="prog-cat-count" class="text-[11px] text-indigo-700 mt-0.5">0 sesi CAT 100 soal</div>
+        </div>
+        <div class="rounded-xl bg-amber-50/70 border border-amber-200 p-4">
+          <div class="text-xs font-semibold text-amber-800">Rata-Rata Skor</div>
+          <div id="prog-avg-score" class="text-2xl font-extrabold text-amber-900 mt-0.5">—</div>
+          <div id="prog-best-score" class="text-[11px] text-amber-700 mt-0.5">Belum ada nilai</div>
+        </div>
+        <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4">
+          <div class="text-xs font-semibold text-emerald-800">Soal Dikuasai</div>
+          <div id="prog-mastered" class="text-2xl font-extrabold text-emerald-900 mt-0.5">0/1000</div>
+          <div id="prog-mastered-sub" class="text-[11px] text-emerald-700 mt-0.5">0 soal pernah dicoba</div>
+        </div>
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+          <div class="text-xs font-semibold text-slate-700">Drill Hitungan</div>
+          <div id="prog-drill-summary" class="text-xl font-extrabold text-slate-900 mt-1">0 soal</div>
+          <div id="prog-drill-streak" class="text-[11px] text-slate-600 mt-0.5">Streak terbaik: 0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <h3 class="font-bold text-base text-slate-900 mb-1">Tren Skor 15 Sesi Terakhir</h3>
+      <p class="text-xs text-slate-500 mb-3">Klik batang grafik untuk membuka kembali detail dan pembahasan soal sesi tersebut.</p>
+      <div id="progress-score-chart"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+        <h3 class="font-bold text-base text-slate-900 mb-3">Penguasaan Kumulatif per Bab</h3>
+        <div id="progress-chapter-bars" class="space-y-3"></div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+        <h3 class="font-bold text-base text-slate-900 mb-3">Penguasaan 5 Klaster Kelemahan</h3>
+        <div id="progress-cluster-bars" class="space-y-2.5"></div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Log Riwayat Ujian &amp; Latihan</h3>
+          <p class="text-xs text-slate-500">Tersimpan lokal di browser ini (gunakan Backup JSON jika ingin pindah antar HP &amp; PC).</p>
+        </div>
+        <div class="flex gap-1.5">
+          <button data-hist-btn="all" onclick="App.filterExamHistory('all')">Semua</button>
+          <button data-hist-btn="cat" onclick="App.filterExamHistory('cat')">CAT 100</button>
+          <button data-hist-btn="practice" onclick="App.filterExamHistory('practice')">Latihan</button>
+        </div>
+      </div>
+      <div id="progress-exam-list" class="space-y-2.5"></div>
+    </div>
+  </section>
+
   <!-- ==================== VIEW: DRILL HITUNGAN UNLIMITED ==================== -->
   <section id="view-drill" class="hidden max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-5">
     <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
@@ -229,6 +321,10 @@
           <div class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-center">
             <div class="text-[10px] font-bold text-amber-700 uppercase">Streak</div>
             <div id="drill-stat-streak" class="text-base font-extrabold text-amber-800">0</div>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+            <div class="text-[10px] font-bold text-emerald-700 uppercase">Terbaik</div>
+            <div id="drill-stat-best" class="text-base font-extrabold text-emerald-800">0</div>
           </div>
         </div>
       </div>
@@ -532,6 +628,7 @@
 
       <div class="flex flex-wrap gap-2.5 mt-5 pt-5 border-t border-slate-100">
         <button onclick="App.switchTab('home')" class="px-4 py-2.5 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm">← Kembali ke Beranda</button>
+        <button onclick="App.switchTab('progress')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm">📊 Lihat Semua Riwayat</button>
         <button id="btn-retry-wrong" onclick="App.retryWrongQuestions()" class="px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs sm:text-sm">Ulangi Soal Salah &amp; Kosong</button>
       </div>
     </div>
@@ -561,17 +658,20 @@
   </section>
 
   <!-- ==================== MOBILE BOTTOM NAV ==================== -->
-  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-slate-200 grid grid-cols-4 px-1 py-1.5">
-    <button data-nav-tab="home" data-nav-kind="bottom" onclick="App.switchTab('home')" class="flex flex-col items-center justify-center py-1 text-[11px] font-semibold">
+  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-xs border-t border-slate-200 grid grid-cols-5 px-1 py-1.5">
+    <button data-nav-tab="home" data-nav-kind="bottom" onclick="App.switchTab('home')" class="flex flex-col items-center justify-center py-1 text-[10px] font-semibold">
       <span class="text-base leading-none mb-0.5">🏠</span><span>Beranda</span>
     </button>
-    <button data-nav-tab="drill" data-nav-kind="bottom" onclick="App.switchTab('drill')" class="flex flex-col items-center justify-center py-1 text-[11px] font-semibold">
+    <button data-nav-tab="progress" data-nav-kind="bottom" onclick="App.switchTab('progress')" class="flex flex-col items-center justify-center py-1 text-[10px] font-semibold">
+      <span class="text-base leading-none mb-0.5">📊</span><span>Progress</span>
+    </button>
+    <button data-nav-tab="drill" data-nav-kind="bottom" onclick="App.switchTab('drill')" class="flex flex-col items-center justify-center py-1 text-[10px] font-semibold">
       <span class="text-base leading-none mb-0.5">🧮</span><span>Drill ∞</span>
     </button>
-    <button data-nav-tab="ai" data-nav-kind="bottom" onclick="App.switchTab('ai')" class="flex flex-col items-center justify-center py-1 text-[11px] font-semibold">
-      <span class="text-base leading-none mb-0.5">✨</span><span>AI Gemini</span>
+    <button data-nav-tab="ai" data-nav-kind="bottom" onclick="App.switchTab('ai')" class="flex flex-col items-center justify-center py-1 text-[10px] font-semibold">
+      <span class="text-base leading-none mb-0.5">✨</span><span>AI</span>
     </button>
-    <button data-nav-tab="materi" data-nav-kind="bottom" onclick="App.switchTab('materi')" class="flex flex-col items-center justify-center py-1 text-[11px] font-semibold">
+    <button data-nav-tab="materi" data-nav-kind="bottom" onclick="App.switchTab('materi')" class="flex flex-col items-center justify-center py-1 text-[10px] font-semibold">
       <span class="text-base leading-none mb-0.5">📚</span><span>Materi</span>
     </button>
   </nav>

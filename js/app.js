@@ -2,6 +2,8 @@
 (() => {
   const STORAGE_SESSION = 'ukp_2026_session_v2';
   const STORAGE_HISTORY = 'ukp_2026_history_v1';
+  const STORAGE_EXAM_LOG = 'ukp_2026_exam_history_v1';
+  const STORAGE_DRILL_STATS = 'ukp_2026_drill_stats_v1';
   const STORAGE_AI_BANK = 'ukp_2026_ai_questions_v1';
   const STORAGE_BOOKMARKS = 'ukp_2026_bookmarks_v1';
 
@@ -28,14 +30,18 @@
   let allQuestions = [];
   let materials = [];
   let historyMap = {};
+  let examHistory = [];
   let bookmarks = [];
 
-  let activeTab = 'home'; // 'home' | 'drill' | 'ai' | 'materi'
+  let activeTab = 'home'; // 'home' | 'progress' | 'drill' | 'ai' | 'materi'
   let activeMaterialId = null;
+  let activeReviewRecord = null;
+  let activeHistoryFilter = 'all';
 
   // Quiz state
   let quizState = {
     mode: 'cat',
+    packetIndex: null,
     title: 'Simulasi CAT Penuh (100 Soal)',
     instantFeedback: false,
     questionIds: [],
@@ -57,6 +63,7 @@
     total: 0,
     correct: 0,
     streak: 0,
+    bestStreak: 0,
   };
 
   // Calculator buffer
@@ -108,6 +115,15 @@
   async function init() {
     registerServiceWorker();
     historyMap = loadJsonStorage(STORAGE_HISTORY, {});
+    examHistory = loadJsonStorage(STORAGE_EXAM_LOG, []);
+    if (!Array.isArray(examHistory)) examHistory = [];
+    const savedDrill = loadJsonStorage(STORAGE_DRILL_STATS, null);
+    if (savedDrill && typeof savedDrill === 'object') {
+      drillState.total = Number(savedDrill.total) || 0;
+      drillState.correct = Number(savedDrill.correct) || 0;
+      drillState.streak = Number(savedDrill.streak) || 0;
+      drillState.bestStreak = Number(savedDrill.bestStreak) || 0;
+    }
     aiQuestions = loadJsonStorage(STORAGE_AI_BANK, []);
     bookmarks = loadJsonStorage(STORAGE_BOOKMARKS, []);
 
@@ -144,7 +160,7 @@
   // NAVIGATION & VIEW SWITCHING
   // =========================================================================
   function showOnlyView(viewId, showNav) {
-    const views = ['view-home', 'view-drill', 'view-ai', 'view-materi', 'view-quiz', 'view-result'];
+    const views = ['view-home', 'view-progress', 'view-drill', 'view-ai', 'view-materi', 'view-quiz', 'view-result'];
     for (const v of views) {
       const el = $(v);
       if (el) el.classList.toggle('hidden', v !== viewId);
@@ -160,6 +176,7 @@
     activeTab = tab;
     const map = {
       home: 'view-home',
+      progress: 'view-progress',
       drill: 'view-drill',
       ai: 'view-ai',
       materi: 'view-materi',
@@ -176,27 +193,29 @@
     });
 
     if (tab === 'home') refreshHomeStats();
+    if (tab === 'progress') renderProgressTab(activeHistoryFilter);
     if (tab === 'ai') renderAiBankList();
   }
 
   // =========================================================================
-  // HOME DASHBOARD
+  // HOME DASHBOARD & PACKET STATUS
   // =========================================================================
-  function initHomeUI() {
-    // Populate CAT package selector (10 packets of 100 + Random 100)
-    const packSel = $('cat-packet-select');
-    if (packSel) {
-      const opts = ['<option value="random">100 Soal Acak (Campuran 1.000+ Soal)</option>'];
-      const totalPacks = Math.max(1, Math.floor(baseQuestions.length / 100));
-      for (let i = 0; i < totalPacks; i++) {
-        const startId = i * 100 + 1;
-        const endId = (i + 1) * 100;
-        const label = i === 0 ? `Paket ${i + 1} (Soal ${startId}–${endId} · Kurasi Awal)` : `Paket ${i + 1} (Soal ${startId}–${endId})`;
-        opts.push(`<option value="${i}">${label}</option>`);
+  function getPacketStatsMap() {
+    const map = {};
+    for (const rec of examHistory) {
+      if (rec.mode === 'cat' && Number.isInteger(rec.packetIndex)) {
+        const idx = rec.packetIndex;
+        if (!map[idx]) {
+          map[idx] = { count: 0, bestScore: rec.score, latestScore: rec.score, lastDate: rec.finishedAt };
+        }
+        map[idx].count++;
+        if (rec.score > map[idx].bestScore) map[idx].bestScore = rec.score;
       }
-      packSel.innerHTML = opts.join('');
     }
+    return map;
+  }
 
+  function initHomeUI() {
     // Populate custom filter chapters
     const chSel = $('custom-chapter-select');
     if (chSel) {
@@ -221,30 +240,94 @@
       if (h.lastWrong) wrongCount++;
     }
     const accuracy = totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+    const bestScore = examHistory.length ? Math.max(...examHistory.map((e) => e.score || 0)) : null;
 
     $('stat-total-questions').textContent = (totalBase + totalAi).toLocaleString('id-ID');
     $('stat-ai-questions').textContent = totalAi.toLocaleString('id-ID');
     $('stat-attempted').textContent = `${attemptedIds.length}/${totalBase + totalAi}`;
     $('stat-accuracy').textContent = totalAttempts ? `${accuracy}%` : '—';
     $('stat-wrong-pool').textContent = wrongCount.toLocaleString('id-ID');
+    $('stat-exams-done').textContent = examHistory.length.toLocaleString('id-ID');
+    $('stat-best-score').textContent = bestScore !== null ? String(bestScore) : '—';
 
     const weakCount = allQuestions.filter((q) => q.cluster && q.cluster !== '').length;
     $('weakness-count').textContent = weakCount;
 
-    // Chapter buttons
+    // Update CAT Packet dropdown & 10-packet status grid
+    const packetStats = getPacketStatsMap();
+    const totalPacks = Math.max(1, Math.floor(baseQuestions.length / 100));
+    const packSel = $('cat-packet-select');
+    if (packSel) {
+      const prevVal = packSel.value || 'random';
+      const opts = ['<option value="random">100 Soal Acak (Campuran 1.000+ Soal)</option>'];
+      for (let i = 0; i < totalPacks; i++) {
+        const startId = i * 100 + 1;
+        const endId = (i + 1) * 100;
+        const st = packetStats[i];
+        const suffix = st ? ` — ✓ Sudah Ujian (${st.count}× · Terbaik ${st.bestScore})` : ' — Belum';
+        const baseLabel = i === 0 ? `Paket ${i + 1} (Soal ${startId}–${endId} · Kurasi Awal)` : `Paket ${i + 1} (Soal ${startId}–${endId})`;
+        opts.push(`<option value="${i}">${baseLabel}${suffix}</option>`);
+      }
+      packSel.innerHTML = opts.join('');
+      if ([...packSel.options].some((o) => o.value === prevVal)) {
+        packSel.value = prevVal;
+      }
+    }
+
+    const packGrid = $('cat-packet-grid');
+    if (packGrid) {
+      const cards = [];
+      for (let i = 0; i < totalPacks; i++) {
+        const st = packetStats[i];
+        let cls = 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#1e3a8a] hover:bg-indigo-50/40';
+        let sub = 'Belum';
+        if (st) {
+          if (st.bestScore >= 70) {
+            cls = 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:border-emerald-500';
+          } else if (st.bestScore >= 60) {
+            cls = 'border-amber-300 bg-amber-50 text-amber-900 hover:border-amber-500';
+          } else {
+            cls = 'border-rose-300 bg-rose-50 text-rose-900 hover:border-rose-500';
+          }
+          sub = `✓ ${st.bestScore}`;
+        }
+        cards.push(`
+          <button onclick="App.startCatPacket(${i})" title="Klik untuk mengerjakan Simulasi CAT Paket ${i + 1}" class="p-2 rounded-xl border ${cls} text-center transition">
+            <div class="text-[10px] font-bold">Paket ${i + 1}</div>
+            <div class="text-xs font-extrabold mt-0.5">${sub}</div>
+          </button>
+        `);
+      }
+      packGrid.innerHTML = cards.join('');
+    }
+
+    // Chapter buttons with mastery progress bar
     const chContainer = $('chapter-buttons');
     if (chContainer) {
       chContainer.innerHTML = CHAPTERS.map((ch, idx) => {
         const chQs = allQuestions.filter((q) => q.chapter === ch);
+        const attemptedInCh = chQs.filter((q) => historyMap[q.id]?.attempts > 0);
+        const masteredInCh = chQs.filter((q) => historyMap[q.id]?.attempts > 0 && !historyMap[q.id]?.lastWrong);
         const wrongInCh = chQs.filter((q) => historyMap[q.id]?.lastWrong).length;
+        const pctCov = chQs.length ? Math.round((masteredInCh.length / chQs.length) * 100) : 0;
         return `
-          <button onclick="App.startChapterQuiz('${ch.replace(/'/g, "\\'")}')" class="text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:border-[#1e3a8a] hover:bg-indigo-50/40 transition flex items-center justify-between gap-2">
-            <div>
-              <div class="text-[11px] font-bold text-indigo-700">Bab ${idx + 1}</div>
-              <div class="text-xs sm:text-sm font-semibold text-slate-800">${esc(ch)}</div>
-              ${wrongInCh > 0 ? `<div class="text-[11px] text-rose-600 mt-0.5">${wrongInCh} pernah salah</div>` : ''}
+          <button onclick="App.startChapterQuiz('${ch.replace(/'/g, "\\'")}')" class="text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:border-[#1e3a8a] hover:bg-indigo-50/40 transition flex flex-col justify-between gap-2">
+            <div class="flex items-start justify-between gap-2 w-full">
+              <div>
+                <div class="text-[11px] font-bold text-indigo-700">Bab ${idx + 1}</div>
+                <div class="text-xs sm:text-sm font-semibold text-slate-800">${esc(ch)}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold shrink-0">${chQs.length} soal</span>
             </div>
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold shrink-0">${chQs.length} soal</span>
+            <div class="w-full space-y-1">
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-500 rounded-full" style="width:${pctCov}%"></div>
+              </div>
+              <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+                <span>Dikuasai ${masteredInCh.length}/${chQs.length}</span>
+                ${wrongInCh > 0 ? `<span class="text-rose-600 font-semibold">${wrongInCh} salah</span>` : `<span>${attemptedInCh.length} dicoba</span>`}
+              </div>
+            </div>
           </button>
         `;
       }).join('');
@@ -277,11 +360,18 @@
     launchQuizUI();
   }
 
-  function startCatMode() {
-    const packVal = $('cat-packet-select').value;
+  function startCatPacket(idx) {
+    const packSel = $('cat-packet-select');
+    if (packSel) packSel.value = String(idx);
+    startCatMode(idx);
+  }
+
+  function startCatMode(explicitIdx = null) {
+    const packVal = explicitIdx !== null ? String(explicitIdx) : $('cat-packet-select').value;
     const shuffle = $('toggle-shuffle').checked;
     let pool = [];
     let title = '';
+    let packetIndex = null;
 
     if (packVal === 'random') {
       const picked = shuffleArray(allQuestions).slice(0, Math.min(100, allQuestions.length));
@@ -289,6 +379,7 @@
       title = 'Simulasi CAT Acak (100 Soal)';
     } else {
       const idx = Number(packVal);
+      packetIndex = idx;
       const start = idx * 100;
       pool = baseQuestions.slice(start, start + 100);
       title = `Simulasi CAT Paket ${idx + 1} (${pool.length} Soal)`;
@@ -298,6 +389,7 @@
     if (shuffle) ids = shuffleArray(ids);
     beginQuiz({
       mode: 'cat',
+      packetIndex,
       title,
       instantFeedback: false,
       questionIds: ids,
@@ -387,9 +479,10 @@
     });
   }
 
-  function beginQuiz({ mode, title, instantFeedback, questionIds, minutes }) {
+  function beginQuiz({ mode, packetIndex = null, title, instantFeedback, questionIds, minutes }) {
     quizState = {
       mode,
+      packetIndex,
       title,
       instantFeedback,
       questionIds,
@@ -627,7 +720,7 @@
   }
 
   // =========================================================================
-  // FINISH & DIAGNOSIS
+  // FINISH, EXAM HISTORY & DIAGNOSIS
   // =========================================================================
   function finishQuiz() {
     stopTimer();
@@ -658,7 +751,6 @@
       if (ans === undefined) {
         blank++;
       } else {
-        // Persist history
         const prev = historyMap[qId] || { attempts: 0, correct: 0, lastWrong: false };
         prev.attempts++;
         if (ans === q.answer) {
@@ -677,11 +769,40 @@
     saveJsonStorage(STORAGE_HISTORY, historyMap);
 
     const score = total > 0 ? Math.round((correct / total) * 100) : 0;
-    const usedSec = quizState.totalSeconds - quizState.remainingSeconds;
-    const usedMin = Math.floor(usedSec / 60);
-    const usedRemSec = usedSec % 60;
+    const usedSeconds = Math.max(0, quizState.totalSeconds - quizState.remainingSeconds);
 
+    const record = {
+      id: Date.now(),
+      finishedAt: new Date().toISOString(),
+      mode: quizState.mode,
+      packetIndex: Number.isInteger(quizState.packetIndex) ? quizState.packetIndex : null,
+      title: quizState.title,
+      total,
+      correct,
+      wrong,
+      blank,
+      score,
+      usedSeconds,
+      chapterStats: chStats,
+      clusterStats: clStats,
+      questionIds: [...quizState.questionIds],
+      answers: { ...quizState.answers },
+      flags: { ...quizState.flags },
+    };
+
+    examHistory = [record, ...examHistory].slice(0, 200);
+    saveJsonStorage(STORAGE_EXAM_LOG, examHistory);
+
+    renderResultView(record);
+  }
+
+  function renderResultView(record) {
+    activeReviewRecord = record;
     showOnlyView('view-result', false);
+
+    const { score, total, correct, wrong, blank, usedSeconds, title, chapterStats, clusterStats, finishedAt } = record;
+    const usedMin = Math.floor((usedSeconds || 0) / 60);
+    const usedRemSec = (usedSeconds || 0) % 60;
 
     const badge = $('res-status-badge');
     if (score >= 70) {
@@ -695,14 +816,15 @@
       badge.className = 'inline-block px-3 py-1 rounded-full text-xs font-bold mb-2 bg-rose-100 text-rose-800';
     }
 
-    $('res-subtitle').textContent = `${quizState.title} · ${total} Soal`;
+    const dateLabel = finishedAt ? ` · ${formatDateTime(finishedAt)}` : '';
+    $('res-subtitle').textContent = `${title} · ${total} Soal${dateLabel}`;
     $('res-score').textContent = score;
     $('res-correct').textContent = correct;
     $('res-wrong').textContent = wrong;
     $('res-blank').textContent = blank;
     $('res-time').textContent = `${String(usedMin).padStart(2, '0')}:${String(usedRemSec).padStart(2, '0')}`;
 
-    $('res-chapter-breakdown').innerHTML = Object.entries(chStats)
+    $('res-chapter-breakdown').innerHTML = Object.entries(chapterStats || {})
       .filter(([, s]) => s.total > 0)
       .map(([ch, s]) => {
         const pct = Math.round((s.correct / s.total) * 100);
@@ -720,7 +842,7 @@
         `;
       }).join('');
 
-    const clusterHtml = Object.entries(clStats)
+    const clusterHtml = Object.entries(clusterStats || {})
       .filter(([, s]) => s.total > 0)
       .map(([cl, s]) => {
         const pct = Math.round((s.correct / s.total) * 100);
@@ -742,9 +864,10 @@
   }
 
   function retryWrongQuestions() {
-    const wrongIds = quizState.questionIds.filter((qId) => {
+    const rec = activeReviewRecord || quizState;
+    const wrongIds = (rec.questionIds || []).filter((qId) => {
       const q = getQuestionById(qId);
-      return q && quizState.answers[qId] !== q.answer;
+      return q && (rec.answers || {})[qId] !== q.answer;
     });
     if (!wrongIds.length) return;
     beginQuiz({
@@ -764,9 +887,12 @@
         : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200';
     });
 
+    const rec = activeReviewRecord || quizState;
+    const recAns = rec.answers || {};
+    const recFlags = rec.flags || {};
     const letters = ['A', 'B', 'C', 'D'];
-    const items = quizState.questionIds
-      .map((qId, idx) => ({ q: getQuestionById(qId), idx, userAns: quizState.answers[qId], flagged: !!quizState.flags[qId] }))
+    const items = (rec.questionIds || [])
+      .map((qId, idx) => ({ q: getQuestionById(qId), idx, userAns: recAns[qId], flagged: !!recFlags[qId] }))
       .filter(({ q, userAns, flagged }) => {
         if (!q) return false;
         if (type === 'wrong') return userAns !== q.answer;
@@ -821,6 +947,305 @@
   }
 
   // =========================================================================
+  // PROGRESS & EXAM HISTORY TAB
+  // =========================================================================
+  function formatDateTime(iso) {
+    try {
+      return new Date(iso).toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch (e) {
+      return iso || '';
+    }
+  }
+
+  function formatDuration(sec) {
+    const m = Math.floor((sec || 0) / 60);
+    const s = (sec || 0) % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function renderProgressTab(filterMode = activeHistoryFilter) {
+    activeHistoryFilter = filterMode || 'all';
+    const totalExams = examHistory.length;
+    const catCount = examHistory.filter((e) => e.mode === 'cat').length;
+    const avgScore = totalExams
+      ? Math.round(examHistory.reduce((acc, e) => acc + (e.score || 0), 0) / totalExams)
+      : null;
+    const bestScore = totalExams ? Math.max(...examHistory.map((e) => e.score || 0)) : null;
+
+    const totalPool = allQuestions.length;
+    const attemptedCount = Object.keys(historyMap).length;
+    const masteredCount = allQuestions.filter(
+      (q) => historyMap[q.id]?.attempts > 0 && !historyMap[q.id]?.lastWrong
+    ).length;
+
+    $('prog-exams-done').textContent = totalExams.toLocaleString('id-ID');
+    $('prog-cat-count').textContent = `${catCount} sesi CAT 100 soal`;
+    $('prog-avg-score').textContent = avgScore !== null ? String(avgScore) : '—';
+    $('prog-best-score').textContent = bestScore !== null ? `Terbaik: ${bestScore}` : 'Belum ada nilai';
+    $('prog-mastered').textContent = `${masteredCount}/${totalPool}`;
+    $('prog-mastered-sub').textContent = `${attemptedCount} soal pernah dicoba`;
+
+    const drillAcc = drillState.total ? Math.round((drillState.correct / drillState.total) * 100) : 0;
+    $('prog-drill-summary').textContent = drillState.total ? `${drillState.correct}/${drillState.total} (${drillAcc}%)` : '0 soal';
+    $('prog-drill-streak').textContent = `Streak terbaik: ${drillState.bestStreak}`;
+
+    // Score trend chart (last 15 exams chronological)
+    const chartEl = $('progress-score-chart');
+    if (chartEl) {
+      if (!examHistory.length) {
+        chartEl.innerHTML = '<div class="w-full py-10 text-center text-xs text-slate-500">Belum ada riwayat ujian atau latihan selesai. Kerjakan Simulasi CAT atau Latihan untuk melihat grafik perkembangan skor Anda.</div>';
+      } else {
+        const recent = examHistory.slice(0, 15).reverse();
+        chartEl.innerHTML = `
+          <div class="relative w-full h-44 flex items-end gap-2 pt-6 pb-2 border-b border-slate-200">
+            <div class="absolute left-0 right-0 border-t border-dashed border-amber-400 pointer-events-none" style="bottom:60%">
+              <span class="text-[10px] font-bold text-amber-700 bg-white/90 px-1 -top-2.5 relative">Passing Grade 60</span>
+            </div>
+            ${recent.map((rec, i) => {
+              const sc = Math.max(4, Math.min(100, rec.score || 0));
+              const barCls = rec.score >= 70 ? 'bg-emerald-500 hover:bg-emerald-600' : rec.score >= 60 ? 'bg-amber-400 hover:bg-amber-500' : 'bg-rose-500 hover:bg-rose-600';
+              return `
+                <button onclick="App.viewPastExam(${rec.id})" title="${esc(rec.title)} — Skor ${rec.score}" class="flex-1 min-w-[20px] h-full flex flex-col justify-end items-center group">
+                  <span class="text-[10px] font-extrabold text-slate-700 mb-1">${rec.score}</span>
+                  <div class="w-full max-w-[34px] rounded-t-lg ${barCls} transition-all" style="height:${sc}%"></div>
+                  <span class="text-[10px] text-slate-500 mt-1">#${i + 1}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    // Per-chapter cumulative mastery
+    $('progress-chapter-bars').innerHTML = CHAPTERS.map((ch) => {
+      const chQs = allQuestions.filter((q) => q.chapter === ch);
+      let att = 0;
+      let corr = 0;
+      let mastered = 0;
+      for (const q of chQs) {
+        const h = historyMap[q.id];
+        if (h && h.attempts > 0) {
+          att += h.attempts;
+          corr += h.correct;
+          if (!h.lastWrong) mastered++;
+        }
+      }
+      const accPct = att ? Math.round((corr / att) * 100) : 0;
+      const covPct = chQs.length ? Math.round((mastered / chQs.length) * 100) : 0;
+      const barCls = accPct >= 70 ? 'bg-emerald-500' : accPct >= 60 ? 'bg-amber-500' : att ? 'bg-rose-500' : 'bg-slate-300';
+      return `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-800">${esc(ch)}</span>
+            <span class="text-slate-600 font-medium">Dikuasai ${mastered}/${chQs.length} (${covPct}%) · Akurasi ${att ? accPct + '%' : '—'}</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full ${barCls} rounded-full" style="width:${att ? accPct : 0}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // 5-cluster cumulative mastery
+    $('progress-cluster-bars').innerHTML = CLUSTERS.map((cl) => {
+      const clQs = allQuestions.filter((q) => q.cluster === cl);
+      let att = 0;
+      let corr = 0;
+      let mastered = 0;
+      for (const q of clQs) {
+        const h = historyMap[q.id];
+        if (h && h.attempts > 0) {
+          att += h.attempts;
+          corr += h.correct;
+          if (!h.lastWrong) mastered++;
+        }
+      }
+      const accPct = att ? Math.round((corr / att) * 100) : 0;
+      const badgeCls = !att ? 'bg-slate-100 text-slate-600' : accPct >= 70 ? 'bg-emerald-100 text-emerald-800' : accPct >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800';
+      return `
+        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div>
+            <div class="text-xs font-bold text-slate-800">${esc(cl)}</div>
+            <div class="text-[11px] text-slate-500">Dikuasai ${mastered}/${clQs.length} soal</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${badgeCls}">${att ? accPct + '%' : 'Belum dicoba'}</span>
+        </div>
+      `;
+    }).join('');
+
+    filterExamHistory(activeHistoryFilter);
+  }
+
+  function filterExamHistory(filterMode) {
+    activeHistoryFilter = filterMode;
+    document.querySelectorAll('[data-hist-btn]').forEach((b) => {
+      const active = b.getAttribute('data-hist-btn') === filterMode;
+      b.className = active
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1e3a8a] text-white'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200';
+    });
+
+    const filtered = examHistory.filter((rec) => {
+      if (filterMode === 'cat') return rec.mode === 'cat';
+      if (filterMode === 'practice') return rec.mode !== 'cat';
+      return true;
+    });
+
+    const listEl = $('progress-exam-list');
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="p-8 text-center text-xs sm:text-sm text-slate-500 bg-slate-50 rounded-xl border border-slate-200">Belum ada riwayat pada kategori ini.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((rec) => {
+      const passBadge = rec.score >= 70
+        ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Lulus Aman</span>'
+        : rec.score >= 60
+          ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Lulus (PG 60)</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Belum Lulus</span>';
+
+      return `
+        <div class="p-4 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-sm text-slate-900">${esc(rec.title)}</span>
+              ${passBadge}
+            </div>
+            <div class="text-xs text-slate-500">
+              ${esc(formatDateTime(rec.finishedAt))} · Benar <strong class="text-emerald-700">${rec.correct}</strong> / Salah <strong class="text-rose-700">${rec.wrong}</strong> / Kosong ${rec.blank} · Durasi ${formatDuration(rec.usedSeconds)}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0">
+            <div class="px-3 py-1.5 rounded-xl bg-slate-100 text-center">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Skor</div>
+              <div class="text-lg font-extrabold text-[#1e3a8a] leading-none">${rec.score}</div>
+            </div>
+            <button onclick="App.viewPastExam(${rec.id})" class="px-3.5 py-2 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white text-xs font-bold transition">Review Soal</button>
+            <button onclick="App.deleteExamRecord(${rec.id})" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">Hapus</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function viewPastExam(examId) {
+    const rec = examHistory.find((e) => e.id === examId);
+    if (!rec) {
+      alert('Data riwayat ujian tidak ditemukan.');
+      return;
+    }
+    renderResultView(rec);
+  }
+
+  function deleteExamRecord(examId) {
+    showConfirm('Hapus Riwayat Ujian Ini?', 'Catatan sesi ujian ini akan dihapus dari daftar riwayat.', () => {
+      examHistory = examHistory.filter((e) => e.id !== examId);
+      saveJsonStorage(STORAGE_EXAM_LOG, examHistory);
+      refreshHomeStats();
+      renderProgressTab(activeHistoryFilter);
+    });
+  }
+
+  function exportProgressBackup() {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      historyMap,
+      examHistory,
+      drillStats: {
+        total: drillState.total,
+        correct: drillState.correct,
+        streak: drillState.streak,
+        bestStreak: drillState.bestStreak,
+      },
+      bookmarks,
+      aiQuestions,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ukp-2026-backup-progres-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function importProgressBackup(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (!data || typeof data !== 'object' || !('examHistory' in data || 'historyMap' in data)) {
+          throw new Error('Format file backup tidak dikenali.');
+        }
+        if (data.historyMap && typeof data.historyMap === 'object') {
+          historyMap = data.historyMap;
+          saveJsonStorage(STORAGE_HISTORY, historyMap);
+        }
+        if (Array.isArray(data.examHistory)) {
+          examHistory = data.examHistory;
+          saveJsonStorage(STORAGE_EXAM_LOG, examHistory);
+        }
+        if (data.drillStats && typeof data.drillStats === 'object') {
+          drillState.total = Number(data.drillStats.total) || 0;
+          drillState.correct = Number(data.drillStats.correct) || 0;
+          drillState.streak = Number(data.drillStats.streak) || 0;
+          drillState.bestStreak = Number(data.drillStats.bestStreak) || 0;
+          saveJsonStorage(STORAGE_DRILL_STATS, {
+            total: drillState.total,
+            correct: drillState.correct,
+            streak: drillState.streak,
+            bestStreak: drillState.bestStreak,
+          });
+        }
+        if (Array.isArray(data.bookmarks)) {
+          bookmarks = data.bookmarks;
+          saveJsonStorage(STORAGE_BOOKMARKS, bookmarks);
+        }
+        if (Array.isArray(data.aiQuestions)) {
+          aiQuestions = data.aiQuestions;
+          saveJsonStorage(STORAGE_AI_BANK, aiQuestions);
+          rebuildPool();
+        }
+        refreshHomeStats();
+        renderProgressTab(activeHistoryFilter);
+        alert(`Backup progres berhasil dipulihkan (${examHistory.length} riwayat ujian, ${Object.keys(historyMap).length} riwayat soal).`);
+      } catch (e) {
+        alert('Gagal memulihkan backup: ' + e.message);
+      }
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function confirmResetAllProgress() {
+    showConfirm('Reset Seluruh Progres & Riwayat?', 'Semua riwayat ujian, statistik per soal, dan skor drill di browser ini akan dihapus permanen.', () => {
+      historyMap = {};
+      examHistory = [];
+      drillState.total = 0;
+      drillState.correct = 0;
+      drillState.streak = 0;
+      drillState.bestStreak = 0;
+      localStorage.removeItem(STORAGE_HISTORY);
+      localStorage.removeItem(STORAGE_EXAM_LOG);
+      localStorage.removeItem(STORAGE_DRILL_STATS);
+      localStorage.removeItem(STORAGE_SESSION);
+      refreshHomeStats();
+      renderDrillQuestion();
+      renderProgressTab('all');
+    });
+  }
+
+  // =========================================================================
   // DRILL HITUNGAN UNLIMITED (CLIENT-SIDE)
   // =========================================================================
   function initDrillUI() {
@@ -844,6 +1269,7 @@
     if (!q) return;
     $('drill-stat-score').textContent = `${drillState.correct}/${drillState.total}`;
     $('drill-stat-streak').textContent = drillState.streak;
+    if ($('drill-stat-best')) $('drill-stat-best').textContent = drillState.bestStreak;
     $('drill-chapter-badge').textContent = `${q.chapter} · Tingkat ${q.level}`;
     $('drill-text').textContent = q.text;
 
@@ -889,9 +1315,16 @@
     if (idx === drillState.current.answer) {
       drillState.correct++;
       drillState.streak++;
+      if (drillState.streak > drillState.bestStreak) drillState.bestStreak = drillState.streak;
     } else {
       drillState.streak = 0;
     }
+    saveJsonStorage(STORAGE_DRILL_STATS, {
+      total: drillState.total,
+      correct: drillState.correct,
+      streak: drillState.streak,
+      bestStreak: drillState.bestStreak,
+    });
     renderDrillQuestion();
   }
 
@@ -1296,6 +1729,7 @@
     resumeSavedSession,
     openConfirmReset,
     startCatMode,
+    startCatPacket,
     startCustomPractice,
     startWeaknessMode,
     startChapterQuiz,
@@ -1311,6 +1745,12 @@
     openConfirmHome,
     retryWrongQuestions,
     filterReview,
+    filterExamHistory,
+    viewPastExam,
+    deleteExamRecord,
+    exportProgressBackup,
+    importProgressBackup,
+    confirmResetAllProgress,
     nextDrillQuestion,
     answerDrill,
     saveApiKey,
