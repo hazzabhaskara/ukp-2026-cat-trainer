@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1e3a8a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>UKP 2026 CAT Trainer — 1.000 Soal, Drill Hitungan &amp; AI Gemini</title>
+  <title>UKP 2026 CAT Trainer — 1.200 Soal, Drill Hitungan &amp; AI Gemini</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -65,18 +65,18 @@
           </span>
           <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Persiapan CAT UKP Kemenkeu 2026</h1>
           <p class="text-indigo-100/90 mt-2 text-xs sm:text-sm max-w-2xl leading-relaxed">
-            Bank 1.000 soal terverifikasi, drill hitungan pajak unlimited tanpa kuota, pembaca materi lengkap, serta generator soal &amp; tutor AI Gemini gratis (Hydrogen + Google Search) yang aktif 24 jam di HP Anda.
+            Bank 1.200 soal terverifikasi (termasuk Paket 11–12 khusus Ranjau Jurnal Potput+PPN &amp; PPh 21 semua tipe), drill hitungan pajak unlimited, buku materi &amp; cheat sheet lengkap, serta generator soal AI Gemini gratis di HP Anda.
           </p>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-2.5 shrink-0">
           <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
             <div class="text-[11px] text-indigo-200">Total Bank Soal</div>
-            <div id="stat-total-questions" class="text-lg font-extrabold">1.000</div>
+            <div id="stat-total-questions" class="text-lg font-extrabold">1.200</div>
           </div>
           <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
             <div class="text-[11px] text-indigo-200">Sudah Dikerjakan</div>
-            <div id="stat-attempted" class="text-lg font-extrabold">0/1000</div>
+            <div id="stat-attempted" class="text-lg font-extrabold">0/1200</div>
           </div>
           <div class="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2.5">
             <div class="text-[11px] text-indigo-200">Akurasi Riwayat</div>
@@ -129,7 +129,7 @@
           <div>
             <span class="inline-block px-2.5 py-1 rounded-md bg-[#1e3a8a] text-white text-[11px] font-bold mb-2.5">Mode Ujian Asli · 180 Menit</span>
             <h3 class="font-bold text-slate-900 text-base">Simulasi CAT 100 Soal</h3>
-            <p class="text-xs text-slate-600 mt-1 mb-3 leading-relaxed">Tersedia 10 paket penuh (1.000 soal) atau paket acak campuran. Nilai &amp; pembahasan tampil setelah selesai.</p>
+            <p class="text-xs text-slate-600 mt-1 mb-3 leading-relaxed">Tersedia 12 paket penuh (1.200 soal) termasuk Paket 11–12 khusus Ranjau Jurnal Potput+PPN, PPh 21 semua tipe, PPN, PBB-P5L, PPh Badan &amp; OP, atau paket acak campuran.</p>
             <select id="cat-packet-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 mb-3"></select>
           </div>
           <button onclick="App.startCatMode()" class="w-full py-2.5 px-4 rounded-xl bg-[#1e3a8a] hover:bg-indigo-900 text-white font-bold text-xs sm:text-sm transition">
@@ -176,13 +176,13 @@
         </div>
       </div>
 
-      <!-- Status Penyelesaian Paket CAT 1-10 -->
+      <!-- Status Penyelesaian Paket CAT 1-12 -->
       <div class="mb-6">
         <div class="flex items-center justify-between gap-2 mb-2.5">
-          <h3 class="font-bold text-sm text-slate-800">Status Paket CAT 1–10 (Klik untuk Ujian)</h3>
+          <h3 class="font-bold text-sm text-slate-800">Status Paket CAT 1–12 (Klik untuk Ujian)</h3>
           <button onclick="App.switchTab('progress')" class="text-xs font-bold text-[#1e3a8a] hover:underline">Lihat Riwayat Lengkap →</button>
         </div>
-        <div id="cat-packet-grid" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2"></div>
+        <div id="cat-packet-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2"></div>
       </div>
 
       <!-- Latihan Kustom Filter -->
@@ -339,7 +339,7 @@
         <div>
           <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold mb-1">100% Gratis · Tanpa Batas · Offline</span>
           <h2 class="text-xl font-extrabold text-slate-900">Drill Hitungan Pajak Unlimited</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Angka selalu di-generate baru secara matematis (Bea Meterai, Bunga KUP, Keberatan/Banding, PBB-P5L, OP/PH, Pasal 31E, PPh 22/23, PPN KMS/PMK 131).</p>
+          <p class="text-xs text-slate-500 mt-0.5">Angka selalu di-generate baru secara matematis (Jurnal Potput+PPN Bolak-Balik, Gross-Up/Non-PKP, Impor, PPh 21 Semua Tipe, Bea Meterai, KUP, Keberatan/Banding, PBB-P5L 20%/40%, Pasal 31E, PPh 22, PPN KMS/PMK 131).</p>
         </div>
         <div class="flex items-center gap-3 shrink-0">
           <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-center">

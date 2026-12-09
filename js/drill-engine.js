@@ -52,6 +52,9 @@
       }
       bump++;
     }
+    if (opts.length < 4) {
+      throw new Error(`DrillEngine failed to generate 4 unique options for ${chapter}: ${JSON.stringify(opts)}`);
+    }
     for (let i = opts.length - 1; i > 0; i--) {
       const j = randInt(0, i);
       [opts[i], opts[j]] = [opts[j], opts[i]];
@@ -367,6 +370,251 @@
           ans,
           [Math.round((nm + mw) * 0.11), Math.round((nm + mw) * 0.12), Math.round(nm * 0.12 + mw * 0.11), ans + 10_000_000],
           `Bukan mewah = 12% × 11/12 × ${rp(nm)} = efektif 11% (${rp(nm * 0.11)}). Barang mewah = 12% penuh × ${rp(mw)} = ${rp(mw * 0.12)}. Total = ${rp(ans)}.`
+        );
+      },
+    },
+    // 13. Jurnal Kombinasi PPh 23 / 4(2) Final + PPN (Pembeli vs Penjual)
+    {
+      chapter: 'PPh Badan & Akuntansi Pajak',
+      build() {
+        const buyer = pick(COMPANIES);
+        const seller = pick(COMPANIES.filter((c) => c !== buyer));
+        const dpp = pick([50_000_000, 100_000_000, 150_000_000, 200_000_000]);
+        const ppn = Math.round(dpp * 0.11);
+        const total = dpp + ppn;
+        const isInclusive = Math.random() < 0.5;
+        const isSewa = Math.random() < 0.5;
+        const isBuyer = Math.random() < 0.5;
+
+        const pph = isSewa ? Math.round(dpp * 0.10) : Math.round(dpp * 0.02);
+        const wrongGrossPph = isSewa ? Math.round(total * 0.10) : Math.round(total * 0.02);
+        const altRatePph = isSewa ? Math.round(dpp * 0.02) : Math.round(dpp * 0.10);
+        const kas = total - pph;
+
+        const pphBuyerAcc = isSewa ? 'Utang PPh Final 4(2)' : 'Utang PPh 23';
+        const pphSellerAcc = isSewa ? 'Beban PPh Final 4(2)' : 'PPh 23 Dibayar Dimuka';
+        const wrongSellerAcc = isSewa ? 'PPh 4(2) Dibayar Dimuka' : 'Beban PPh Final 23';
+        const altBuyerAcc = isSewa ? 'Utang PPh 23' : 'Utang PPh Final 4(2)';
+        const altSellerAcc = isSewa ? 'PPh 23 Dibayar Dimuka' : 'Beban PPh Final 4(2)';
+
+        const objek = isSewa ? 'sewa ruang kantor (PPh Final 4(2) 10%)' : 'jasa konsultan (PPh 23 2%)';
+        const bebanAcc = isSewa ? 'Beban Sewa' : 'Beban Jasa';
+        const pendAcc = isSewa ? 'Pendapatan Sewa' : 'Pendapatan Jasa';
+        const tagihan = isInclusive
+          ? `sebesar ${rp(total)} (SUDAH TERMASUK PPN 11% PMK 131/2024)`
+          : `senilai DPP ${rp(dpp)} + PPN 11% (${rp(ppn)})`;
+
+        if (isBuyer) {
+          const correct = `(D) ${bebanAcc} ${rp(dpp)}; (D) PPN Masukan ${rp(ppn)} / (K) ${pphBuyerAcc} ${rp(pph)}; (K) Kas ${rp(kas)}`;
+          return finalize(
+            'PPh Badan & Akuntansi Pajak',
+            'B',
+            '',
+            `${buyer} (PKP) membayar tunai ${objek} kepada ${seller} (PKP, ber-NPWP) ${tagihan}. Bagaimana jurnal yang benar di pembukuan ${buyer} selaku PEMOTONG/PEMBELI?`,
+            correct,
+            [
+              `(D) ${bebanAcc} ${rp(dpp)}; (D) PPN Masukan ${rp(ppn)} / (K) ${pphSellerAcc} ${rp(pph)}; (K) Kas ${rp(kas)}`,
+              `(D) ${bebanAcc} ${rp(dpp)}; (D) PPN Masukan ${rp(ppn)} / (K) ${pphBuyerAcc} ${rp(wrongGrossPph)}; (K) Kas ${rp(total - wrongGrossPph)}`,
+              `(D) ${bebanAcc} ${rp(dpp)}; (D) PPN Masukan ${rp(ppn)} / (K) ${altBuyerAcc} ${rp(altRatePph)}; (K) Kas ${rp(total - altRatePph)}`,
+            ],
+            `DPP sebelum PPN = ${rp(dpp)}, PPN Masukan (11%) = ${rp(ppn)}. ${pphBuyerAcc} = ${rp(pph)} dari DPP murni (bukan dari ${rp(total)}), sehingga Kas dibayar = ${rp(total)} - ${rp(pph)} = ${rp(kas)}.`,
+            true
+          );
+        }
+
+        const correct = `(D) Kas ${rp(kas)}; (D) ${pphSellerAcc} ${rp(pph)} / (K) ${pendAcc} ${rp(dpp)}; (K) PPN Keluaran ${rp(ppn)}`;
+        return finalize(
+          'PPh Badan & Akuntansi Pajak',
+          'B',
+          '',
+          `${seller} (PKP, ber-NPWP) menerima pelunasan tunai ${objek} dari ${buyer} (PKP) ${tagihan}. Bagaimana jurnal yang benar di sisi ${seller} selaku PENJUAL/PENERIMA?`,
+          correct,
+          [
+            `(D) Kas ${rp(kas)}; (D) ${wrongSellerAcc} ${rp(pph)} / (K) ${pendAcc} ${rp(dpp)}; (K) PPN Keluaran ${rp(ppn)}`,
+            `(D) Kas ${rp(total - wrongGrossPph)}; (D) ${pphSellerAcc} ${rp(wrongGrossPph)} / (K) ${pendAcc} ${rp(dpp)}; (K) PPN Keluaran ${rp(ppn)}`,
+            `(D) Kas ${rp(total - altRatePph)}; (D) ${altSellerAcc} ${rp(altRatePph)} / (K) ${pendAcc} ${rp(dpp)}; (K) PPN Keluaran ${rp(ppn)}`,
+          ],
+          `DPP Pendapatan = ${rp(dpp)}, PPN Keluaran = ${rp(ppn)}. ${isSewa ? 'Karena PPh 4(2) bersifat FINAL, dicatat Beban PPh Final 4(2) (bukan aset/dibayar dimuka)' : 'Karena PPh 23 kredit pajak tidak final, dicatat Aset PPh 23 Dibayar Dimuka'} sebesar ${rp(pph)}, Kas diterima = ${rp(kas)}.`,
+          true
+        );
+      },
+    },
+    // 14. Kombinasi Potput + PPN: Skema Gross-Up vs Pembeli Non-PKP
+    {
+      chapter: 'PPh Potong/Pungut',
+      build() {
+        const buyer = pick(COMPANIES);
+        const seller = pick(COMPANIES.filter((c) => c !== buyer));
+        if (Math.random() < 0.5) {
+          const netTarget = pick([49_000_000, 98_000_000, 147_000_000, 196_000_000, 245_000_000]);
+          const dppGross = Math.round(netTarget / 0.98);
+          const pph23 = Math.round(dppGross * 0.02);
+          const ppn = Math.round(dppGross * 0.11);
+          const ans = dppGross + ppn - pph23;
+          return finalize(
+            'PPh Potong/Pungut',
+            'B',
+            '',
+            `${seller} (PKP, ber-NPWP) mensyaratkan DPP bersih jasa teknik setelah dipotong PPh 23 (2%) tetap ${rp(netTarget)} dengan skema GROSS-UP terhadap ${buyer} (PKP). Dengan PPN 11% PMK 131/2024 dari DPP Gross-Up, berapa Kas bersih yang diterima ${seller}?`,
+            ans,
+            [
+              netTarget + Math.round(netTarget * 0.11) - Math.round(netTarget * 0.02),
+              netTarget + Math.round(netTarget * 0.11),
+              dppGross + ppn + pph23,
+            ],
+            `DPP Gross-Up = ${rp(netTarget)} / (1 - 0,02) = ${rp(dppGross)}. PPh 23 = 2% × ${rp(dppGross)} = ${rp(pph23)}. PPN 11% dari DPP Gross-Up = ${rp(ppn)}. Kas bersih = ${rp(dppGross)} + ${rp(ppn)} - ${rp(pph23)} = ${rp(ans)}.`
+          );
+        }
+        const dpp = pick([50_000_000, 80_000_000, 100_000_000, 120_000_000]);
+        const ppn = Math.round(dpp * 0.11);
+        const pph23 = Math.round(dpp * 0.02);
+        const ans = dpp + ppn;
+        return finalize(
+          'PPh Potong/Pungut',
+          'B',
+          '',
+          `${buyer} (berstatus NON-PKP) memakai jasa konsultan dari ${seller} (PKP, ber-NPWP) dengan DPP ${rp(dpp)} + PPN 11% (${rp(ppn)}) secara tunai dan memotong PPh 23 (2%). Berapa total Beban Jasa yang dicatat ${buyer} di Laba Rugi (dan kas keluarnya ${rp(ans - pph23)})?`,
+          ans,
+          [dpp, ans - pph23, dpp + Math.round(dpp * 0.12)],
+          `Karena ${buyer} Non-PKP, PPN ${rp(ppn)} tidak dapat dikreditkan sehingga dikapitalisasi ke Beban Jasa (${rp(dpp)} + ${rp(ppn)} = ${rp(ans)}), sementara PPh 23 tetap dipotong 2% × DPP murni ${rp(dpp)} = ${rp(pph23)}.`
+        );
+      },
+    },
+    // 15. Jurnal Impor (CIF + Bea Masuk + PPN 11% + PPh 22 API / Non-API)
+    {
+      chapter: 'PPh Potong/Pungut',
+      build() {
+        const comp = pick(COMPANIES);
+        const cif = pick([400_000_000, 500_000_000, 800_000_000, 1_000_000_000]);
+        const bm = Math.round(cif * 0.10);
+        const nilaiImpor = cif + bm;
+        const hasApi = Math.random() < 0.5;
+        const rate22 = hasApi ? 0.025 : 0.075;
+        const otherRate22 = hasApi ? 0.075 : 0.025;
+        const ppn = Math.round(nilaiImpor * 0.11);
+        const pph22 = Math.round(nilaiImpor * rate22);
+        const otherPph22 = Math.round(nilaiImpor * otherRate22);
+        const kas = nilaiImpor + ppn + pph22;
+        const otherKas = nilaiImpor + ppn + otherPph22;
+        const apiLabel = hasApi ? 'MEMILIKI API (2,5%)' : 'TIDAK memiliki API (7,5%)';
+
+        const correct = `(D) Persediaan ${rp(nilaiImpor)}; (D) PPN Masukan ${rp(ppn)}; (D) PPh 22 Dibayar Dimuka ${rp(pph22)} / (K) Kas ${rp(kas)}`;
+        return finalize(
+          'PPh Potong/Pungut',
+          'B',
+          '',
+          `${comp} (PKP, ${apiLabel}) mengimpor barang non-mewah dengan CIF ${rp(cif)} dan Bea Masuk 10% (${rp(bm)}) dibayar tunai. Bagaimana jurnal yang tepat (PMK 131/2024 & PMK 51/2025)?`,
+          correct,
+          [
+            `(D) Persediaan ${rp(nilaiImpor + ppn)}; (D) PPh 22 Dibayar Dimuka ${rp(pph22)} / (K) Kas ${rp(kas)}`,
+            `(D) Persediaan ${rp(nilaiImpor)}; (D) PPN Masukan ${rp(ppn)}; (D) PPh 22 Dibayar Dimuka ${rp(otherPph22)} / (K) Kas ${rp(otherKas)}`,
+            `(D) Persediaan ${rp(cif)}; (D) Beban BM ${rp(bm)}; (D) PPN Masukan ${rp(ppn)}; (D) PPh 22 Dibayar Dimuka ${rp(pph22)} / (K) Kas ${rp(kas)}`,
+          ],
+          `Nilai Impor (CIF + BM) = ${rp(nilaiImpor)} masuk ke Persediaan (bagi PKP). PPN Masukan Impor (11%) = ${rp(ppn)}. PPh 22 Impor (${hasApi ? '2,5% API' : '7,5% Non-API'}) = ${rp(pph22)} dicatat sebagai PPh 22 Dibayar Dimuka.`,
+          true
+        );
+      },
+    },
+    // 16. PPh 21 Semua Tipe Penerima PMK 168/2023 & Pesangon/JHT
+    {
+      chapter: 'PPh OP & PPh 21',
+      build() {
+        const comp = pick(COMPANIES);
+        const person = pick(PERSONS);
+        const variant = randInt(0, 4);
+        if (variant === 0) {
+          const bruto = pick([300_000, 400_000, 450_000]);
+          return finalize(
+            'PPh OP & PPh 21',
+            'A',
+            '',
+            `${comp} membayar upah harian kepada ${person} (Pegawai Tidak Tetap, ber-NPWP) sebesar ${rp(bruto)} sehari (bekerja 5 hari dan dibayar harian). Berapa PPh 21 yang dipotong per hari menurut PMK 168/2023?`,
+            0,
+            [Math.round(bruto * 0.005), Math.round(bruto * 0.025), Math.round(bruto * 0.05)],
+            `Sesuai PP 58/2023 & PMK 168/2023, upah harian s.d. Rp450.000 per hari dikenai TER Harian 0% = Rp0.`
+          );
+        }
+        if (variant === 1) {
+          const bruto = pick([800_000, 1_200_000, 1_600_000, 2_000_000]);
+          const ans = Math.round(bruto * 0.005);
+          return finalize(
+            'PPh OP & PPh 21',
+            'A',
+            '',
+            `${comp} mempekerjakan ${person} (Pegawai Tidak Tetap harian, ber-NPWP) dengan upah ${rp(bruto)} per hari. Berapakah PPh Pasal 21 terutang per hari menurut PMK 168/2023?`,
+            ans,
+            [Math.round((bruto - 450_000) * 0.005), pph17(Math.round(bruto * 0.5)), Math.round(bruto * 0.05)],
+            `Untuk bruto harian > Rp450.000 s.d. Rp2.500.000 berlaku TER Harian 0,5% langsung atas bruto sehari (tanpa dikurangi Rp450.000): 0,5% × ${rp(bruto)} = ${rp(ans)}.`
+          );
+        }
+        if (variant === 2) {
+          const bruto = pick([3_000_000, 4_000_000, 6_000_000]);
+          const ans = pph17(Math.round(bruto * 0.5));
+          return finalize(
+            'PPh OP & PPh 21',
+            'B',
+            '',
+            `${person} (Pegawai Tidak Tetap harian, ber-NPWP) menerima upah harian sebesar ${rp(bruto)} per hari (> Rp2.500.000/hari) di ${comp}. Berapakah PPh 21 sehari menurut Pasal 12 PMK 168/2023?`,
+            ans,
+            [Math.round(bruto * 0.005), pph17(bruto), Math.round(bruto * 0.02)],
+            `Jika upah bruto sehari > Rp2.500.000, TER Harian 0,5% tidak berlaku lagi melainkan Tarif Pasal 17 × (50% × bruto sehari) = 5% × ${rp(bruto * 0.5)} = ${rp(ans)}.`
+          );
+        }
+        if (variant === 3) {
+          const bruto = pick([40_000_000, 80_000_000, 120_000_000]);
+          const isMantan = Math.random() < 0.5;
+          const ans = pph17(bruto);
+          const role = isMantan ? 'MANTAN PEGAWAI penerima jasa produksi/bonus' : 'PESERTA KEGIATAN penerima hadiah lomba nasional';
+          return finalize(
+            'PPh OP & PPh 21',
+            'A',
+            '',
+            `${comp} membayar ${rp(bruto)} kepada ${person} (ber-NPWP) selaku ${role}. Berapakah PPh Pasal 21 yang wajib dipotong menurut PMK 168/2023?`,
+            ans,
+            [pph17(Math.round(bruto * 0.5)), Math.round(bruto * 0.15), Math.round(bruto * 0.25)],
+            `Untuk Peserta Kegiatan maupun Mantan Pegawai (bonus/tantiem), PPh 21 = Tarif Pasal 17 × 100% penghasilan bruto (tidak dikali 50% dan bukan final): ${rp(ans)}.`
+          );
+        }
+        const bruto = pick([150_000_000, 250_000_000, 400_000_000, 600_000_000]);
+        const ans = Math.round(
+          Math.max(0, Math.min(bruto, 100_000_000) - 50_000_000) * 0.05 +
+          Math.max(0, Math.min(bruto, 500_000_000) - 100_000_000) * 0.15 +
+          Math.max(0, bruto - 500_000_000) * 0.25
+        );
+        return finalize(
+          'PPh OP & PPh 21',
+          'A',
+          '',
+          `${person} menerima Uang Pesangon SEKALIGUS sebesar ${rp(bruto)} dari ${comp}. Berapakah PPh Pasal 21 Final atas uang pesangon tersebut (PP 68/2009)?`,
+          ans,
+          [pph17(bruto), Math.round((bruto - 50_000_000) * 0.05), Math.round(bruto * 0.15)],
+          `Tarif Final Uang Pesangon Sekaligus: 0–50 jt (0%), >50–100 jt (5%), >100–500 jt (15%), >500 jt (25%) → total PPh Final = ${rp(ans)}.`
+        );
+      },
+    },
+    // 17. PBB-P5L Sektor Lainnya (NJKP 20% vs 40%)
+    {
+      chapter: 'PBB-P5L',
+      build() {
+        const comp = pick(COMPANIES);
+        const isSmall = Math.random() < 0.5;
+        const njop = isSmall
+          ? pick([312_000_000, 512_000_000, 712_000_000, 912_000_000])
+          : pick([1_512_000_000, 2_512_000_000, 3_512_000_000]);
+        const dasar = njop - 12_000_000;
+        const ans = isSmall ? Math.round(dasar * 0.001) : Math.round(dasar * 0.002);
+        return finalize(
+          'PBB-P5L',
+          'B',
+          'Klaster 3: PBB-P5L',
+          `${comp} bergerak di PBB-P5L Sektor Lainnya (perikanan/jaringan kabel bawah laut, PMK 234/2022) dengan total NJOP ${rp(njop)} dan NJOPTKP Rp12.000.000. Berapa PBB-P5L terutang?`,
+          ans,
+          [
+            isSmall ? Math.round(dasar * 0.002) : Math.round(dasar * 0.001),
+            isSmall ? Math.round(njop * 0.001) : Math.round(njop * 0.002),
+            Math.round(dasar * 0.005),
+          ],
+          `Khusus PBB Sektor Lainnya: bila total NJOP < Rp1 miliar berlaku NJKP 20% (efektif 0,1%); bila >= Rp1 miliar berlaku NJKP 40% (efektif 0,2%). ${isSmall ? '0,1%' : '0,2%'} × (${rp(njop)} - Rp12 jt) = ${rp(ans)}.`
         );
       },
     },

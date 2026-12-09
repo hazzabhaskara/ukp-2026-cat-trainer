@@ -57,6 +57,105 @@ OCT_2026_SUMMARY = """# Ringkasan Perubahan Regulasi & Angka Kunci UKP (Per Okto
 """
 
 
+MASTER_JURNAL_SUMMARY = """# Master Jurnal Pajak: Kombinasi PPh Potput + PPN (Pembeli vs Penjual)
+
+> **Fokus Utama Ujian:** Soal transaksi PPh Pot/Put + PPN yang dibolak-balik — terkadang ditanya jurnal sisi **Pembeli/Pemotong**, terkadang sisi **Penjual/Penerima**, skema **Gross-Up vs Net**, **Inclusive PPN (`100/111`)**, **Non-PKP**, **WAPU (`02`/`03`)**, maupun **Impor**.
+
+---
+
+## 1. Aturan Emas Sebelum Menjurnal
+1. **Tarif PPN PMK 131/2024**: Non-mewah memakai DPP Nilai Lain `11/12` → efektif **11%** (Kode `04`). Barang mewah (PPnBM) memakai **12% penuh** (Kode `01`).
+2. **Dasar Pemotongan PPh 22 / 23 / 4(2)**: Selalu dari **DPP murni sebelum PPN** (`100/111` bila tagihan sudah termasuk PPN), **tidak pernah** dari `DPP + PPN`.
+3. **Kredit Pajak vs Beban Final (Sisi Penjual/Penerima)**:
+   - **PPh 22 / 23** (Tidak Final) → sisi Penjual dicatat sebagai **Aset** (`Dr PPh Pasal 22/23 Dibayar Dimuka`).
+   - **PPh 4(2)** (Final: sewa tanah/bangunan 10%, konstruksi 1,75%–6%) → sisi Penjual dicatat sebagai **Beban** (`Dr Beban PPh Final Pasal 4(2)`), **BUKAN** PPh Dibayar Dimuka!
+4. **Tanpa NPWP**: PPh 22 dan PPh 23 naik **+100%** (misal PPh 23 2% → **4%**, 15% → **30%**). PPh Final 4(2) tidak naik +100%.
+
+---
+
+## 2. Matriks Jurnal Bolak-Balik: Pembeli (Pemotong) vs Penjual (Penerima)
+
+| Skema Transaksi (Contoh DPP Rp100 jt, PPN 11% = Rp11 jt) | Jurnal Sisi PEMBELI / PEMOTONG | Jurnal Sisi PENJUAL / PENERIMA |
+| :--- | :--- | :--- |
+| **PPh 23 (2% = Rp2 jt) + PPN 11% (Tunai)** | `(D) Beban Jasa 100 jt`, `(D) PPN Masukan 11 jt` / `(K) Utang PPh 23 2 jt`, `(K) Kas/Bank 109 jt` | `(D) Kas/Bank 109 jt`, `(D) PPh 23 Dibayar Dimuka 2 jt` / `(K) Pendapatan Jasa 100 jt`, `(K) PPN Keluaran 11 jt` |
+| **PPh 23 (2%) + PPN 11% (Akrual/Kredit saat tagihan)** | `(D) Beban Jasa 100 jt`, `(D) PPN Masukan 11 jt` / `(K) Utang PPh 23 2 jt`, `(K) Utang Usaha 109 jt` | `(D) Piutang Usaha 109 jt`, `(D) PPh 23 Dibayar Dimuka 2 jt` / `(K) Pendapatan Jasa 100 jt`, `(K) PPN Keluaran 11 jt` |
+| **PPh 23 Tanpa NPWP (+100% → 4% = Rp4 jt) + PPN 11%** | `(D) Beban Jasa 100 jt`, `(D) PPN Masukan 11 jt` / `(K) Utang PPh 23 4 jt`, `(K) Kas/Bank 107 jt` | `(D) Kas/Bank 107 jt`, `(D) PPh 23 Dibayar Dimuka 4 jt` / `(K) Pendapatan Jasa 100 jt`, `(K) PPN Keluaran 11 jt` |
+| **PPh 4(2) Final Sewa Bangunan (10% = Rp10 jt) + PPN 11%** | `(D) Beban/Sewa Dibayar Dimuka 100 jt`, `(D) PPN Masukan 11 jt` / `(K) Utang PPh 4(2) 10 jt`, `(K) Kas/Bank 101 jt` | `(D) Kas/Bank 101 jt`, `(D) Beban PPh Final 4(2) 10 jt` / `(K) Pendapatan Sewa 100 jt`, `(K) PPN Keluaran 11 jt` |
+| **Pembeli Non-PKP / PM Tidak Dapat Dikreditkan (misal Sedan/Bank)** | `(D) Beban/Aset 111 jt` *(PPN dikapitalisasi)* / `(K) Utang PPh 23 2 jt` *(tetap 2% × 100 jt)*, `(K) Kas/Bank 109 jt` | Sama seperti PKP biasa jika Penjualnya PKP |
+| **Skema Gross-Up (Bersih DPP Rp98 jt → Gross-Up Rp100 jt, PPN 11%)** | `(D) Beban Jasa 100 jt` *(deductible)*, `(D) PPN Masukan 11 jt` *(11% × 100 jt!)* / `(K) Utang PPh 23 2 jt`, `(K) Kas/Bank 109 jt` | `(D) Kas/Bank 109 jt`, `(D) PPh 23 Dibayar Dimuka 2 jt` / `(K) Pendapatan Jasa 100 jt`, `(K) PPN Keluaran 11 jt` |
+| **Skema Net / PPh Ditanggung Pembeli (DPP Rp100 jt, PPh Rp2 jt)** | `(D) Beban Jasa 100 jt`, `(D) PPN Masukan 11 jt`, `(D) Beban PPh 23 Ditanggung 2 jt` *(NDE/Koreksi +)* / `(K) Kas 111 jt`, `(K) Utang PPh 23 2 jt` | `(D) Kas/Bank 111 jt` / `(K) Pendapatan Jasa 100 jt`, `(K) PPN Keluaran 11 jt` *(tidak ada bukti potong dikreditkan)* |
+| **Transaksi WAPU (Pemda 02 / BUMN 03 > Rp10 jt; PPh 22 1,5% / PPh 23 2%)** | `(D) Beban/Aset 100 jt`, `(D) PPN Masukan 11 jt` *(jika BUMN PKP)* / `(K) Utang PPh 1,5/2 jt`, `(K) Utang PPN WAPU 11 jt`, `(K) Kas 98,5/98 jt` | `(D) Kas/Bank 98,5 jt` *(atau 98 jt)*, `(D) PPh 22/23 Dibayar Dimuka 1,5/2 jt`, `(D) PPN Keluaran Dipungut WAPU 11 jt` / `(K) Penjualan 100 jt`, `(K) PPN Keluaran 11 jt` |
+
+---
+
+## 3. Jurnal Khusus: Impor, Material vs Jasa, Katering, Retur & PPh Kini
+
+### A. Impor BKP (CIF + Bea Masuk = Nilai Impor)
+Misal Nilai Impor = `Rp550 jt` (`CIF 500 jt + BM 50 jt`), Non-Mewah (`PPN 11% = 60,5 jt`), PPh 22 Impor API `2,5% = 13,75 jt` (Non-API `7,5%`):
+- **PKP Importir:**
+  `(D) Persediaan / Mesin Impor Rp550 jt` | `(D) PPN Masukan Rp60,5 jt` | `(D) PPh 22 Dibayar Dimuka Rp13,75 jt` / `(K) Kas/Bank Rp624,25 jt`
+- **Non-PKP Importir:** PPN Impor `Rp60,5 jt` dikapitalisasi ke Persediaan (`Rp610,5 jt`), sedangkan PPh 22 `Rp13,75 jt` **tetap** dicatat `PPh 22 Dibayar Dimuka`.
+
+### B. Rincian Material vs Jasa (PMK 141/2015) & Jasa Katering
+- **Pemisahan Material + Jasa ada bukti faktur/kontrak:** `PPh 23 2%` hanya dari **Jasa saja**, namun `PPN 11%` tetap dari **Total (Material + Jasa)**. Tanpa rincian → `PPh 23 2%` dari seluruh tagihan!
+- **Jasa Katering/Boga:** **BUKAN objek PPN** (objek PBJT Daerah → tanpa PPN), namun pemotong badan wajib memotong `PPh 23 2%` dari **seluruh bruto** termasuk bahan makanan!
+
+### C. Gaji + PPh 21 + BPJS & Jurnal Penutup PPh Badan Kini
+- **BPJS dalam Beban Gaji Perusahaan (deductible 100%):** `JKK + JKM + BPJS Kes 4% + JHT 3,7% + JP 2%` semua menjadi `Beban Gaji/Tunjangan` perusahaan, **meskipun** JHT 3,7% & JP 2% bukan penambah penghasilan bruto PPh 21 karyawan.
+- **Retur Penjualan (dengan Nota Retur):** `(D) Retur Penjualan` & `(D) PPN Keluaran` / `(K) Piutang Usaha`.
+- **PPh Badan Kini Akhir Tahun:** `(D) Beban PPh Badan Kini` / `(K) PPh 22 Dibayar Dimuka`, `(K) PPh 23 Dibayar Dimuka`, `(K) PPh 25 Dibayar Dimuka`, `(K) Utang PPh Pasal 29` (atau `(D) Piutang PPh Pasal 28A` jika lebih bayar).
+"""
+
+
+BUKU_RANJAU_SUMMARY = """# Buku Ranjau UKP 2026: PPh 21 Semua Tipe, PPN, PBB-P5L, Badan & OP
+
+> Kumpulan aturan jebakan paling sering keluar di CAT UKP 2026 lengkap dengan pembaruan `PMK 168/2023`, `PMK 131/2024`, `PER-8/PJ/2025`, `PMK 72/2023`, `PMK 186/2019 jo. PMK 234/2022`, `PMK 129/2023`, `PMK 71/2026`, dan `PP 20/2026`.
+
+---
+
+## 1. Matriks Lengkap PPh Pasal 21 Semua Tipe (PMK 168/2023 & PP 58/2023)
+
+| Jenis Penerima | Masa Jan–Nov / Transaksi | Masa Terakhir (Des / Berhenti) / Keterangan Kunci |
+| :--- | :--- | :--- |
+| **Pegawai Tetap** | `Bruto Bulan × TER (A/B/C)` *(gaji + THR/bonus/rapel + JKK/JKM/Kes + natura kena pajak; TANPA biaya jabatan & iuran pensiun)* | `Pasal 17 × (Neto Setahun - PTKP)` minus total TER Jan–Nov. **Lebih potong wajib dikembalikan perusahaan** maks akhir bulan berikutnya. |
+| **Pegawai Tetap Resign vs Meninggal / Pergi Selamanya** | `TER Bulanan` s.d. bulan sebelum terakhir | **Resign biasa:** neto **TIDAK disetahunkan** (Biaya Jabatan maks `Rp500 rb × bln kerja`). **Meninggal / tinggalkan RI selamanya:** neto **DISETAHUNKAN** (`×12/bln`), hitung Ps 17, lalu proporsional (`×bln/12`)! |
+| **Pensiunan Berkala** | `TER Bulanan (A/B/C)` | `Pasal 17 × (Neto - PTKP)` dengan **Biaya Pensiun 5% maks Rp200 rb/bln (Rp2,4 jt/thn)** — bukan Rp6 jt! |
+| **Pegawai Tidak Tetap (Harian / Mingguan / Borongan)** | `<= Rp450 rb/hari`: **0%**; `> Rp450 rb–Rp2,5 jt/hari`: **0,5% TER Harian** × bruto; `> Rp2,5 jt/hari`: **Ps 17 × (50% × bruto)** | Aturan batas kumulatif `Rp4,5 jt`/`Rp10,2 jt` sudah **dihapus**. Jika dibayar **bulanan**, langsung pakai **TER Bulanan**. |
+| **Bukan Pegawai** *(dokter, konsultan, artis, agen)* | `Pasal 17 × (50% × Bruto)` per transaksi/bulan | **Tidak kumulatif & tanpa PTKP!** Dokter RS memakai **bruto pasien** sebelum dipotong bagian RS. |
+| **Dewan Komisaris / Pengawas** *(tidak merangkap pegawai tetap, tidak teratur)* | **`TER Bulanan × Bruto`** tiap terima honor | Tidak lagi memakai Pasal 17 kumulatif! |
+| **Peserta Kegiatan** *(lomba, seminar, panitia luar)* | **`Pasal 17 × 100% Bruto`** | Tidak dikali 50%! Jika panitia adalah pegawai tetap pemberi kerja, digabung ke gaji `TER Bulanan`. |
+| **Mantan Pegawai** *(tantiem/bonus/jasa produksi)* | **`Pasal 17 × 100% Bruto`** (non-kumulatif) | Bukan 50% dan bukan final. |
+| **Penarikan Dana Pensiun oleh Pegawai Aktif** | **`Pasal 17 × 100% Bruto`** (tidak kumulatif) | **Tidak final!** Wajib dilaporkan sebagai kredit pajak di SPT OP. |
+| **Uang Pesangon Sekaligus** | `0–50 jt`: **0%**, `50–100 jt`: **5%**, `100–500 jt`: **15%**, `>500 jt`: **25%** | Bertahap s.d. **2 tahun kalender** = Final. Memasuki **tahun kalender ke-3** = **Tidak Final** (`Pasal 17 × Bruto`). |
+| **UMP / THT / JHT Sekaligus** | `0–50 jt`: **0%**, **`> 50 jt`: 5%** | Hanya 2 lapisan final (tanpa 15% & 25%). Tidak kena sanksi tanpa NPWP +20%. |
+
+- **Kategori TER:** `A` (`TK/0, TK/1, K/0`), `B` (`TK/2, TK/3, K/1, K/2`), `C` (`K/3`).
+- **Plafon Natura PMK 66/2023:** Bingkisan hari raya (bebas penuh); bingkisan non-hari raya maks **Rp3 jt/thn**; kupon makan dinas luar maks **Rp2 jt/bln**; fasilitas olahraga non-eksklusif (bukan golf/kuda/perahu/terbang layang/otomotif) maks **Rp1,5 jt/thn**; rumah dinas individual non-pemegang saham maks **Rp2 jt/bln**; kendaraan dinas maks **Rp100 jt/bln** (syarat **bukan pemegang saham**!).
+
+---
+
+## 2. Ranjau PPh OP (`KK` vs `PH` vs `MT` vs `HB` & `PP 20/2026`)
+- **`KK` Istri 1 Pemberi Kerja (bukan usaha):** PPh 21 istri **FINAL** (`K/x`), TIDAK digabung.
+- **`KK` Istri >1 Pemberi Kerja / Usaha:** **WAJIB DIGABUNG**, pakai PTKP `K/I/x`, kreditkan seluruh BPA1.
+- **`PH` (Pisah Harta) & `MT` (Memilih Terpisah):** Meskipun istri hanya 1 pemberi kerja, sifat final **GUGUR** → gabung neto dengan `K/I/x`, hitung Ps 17 gabungan, bagi **proporsional neto**!
+- **`HB` (Hidup Berpisah putusan hakim):** Dihitung **terpisah penuh** masing-masing `TK/tanggungan`.
+- **PPh Final 0,5% (`PP 55/2022 s.t.d.d. PP 20/2026`):** **OP & PT Perorangan tanpa batas waktu**; bebas omzet `Rp500 jt` pertama **HANYA berlaku untuk OP** (tidak untuk PT Perorangan!). **Pekerjaan bebas (dokter, akuntan, konsultan, pengacara, arsitek, notaris)** dilarang memakai 0,5%! Jika omzet menembus `Rp4,8 M` di tahun berjalan, tetap pakai 0,5% s.d. akhir tahun tsb dan baru pindah ke Ps 17 **tahun pajak berikutnya**.
+- **Dividen DN ke OP (UU HPP):** **Bebas PPh** jika diinvestasikan di NKRI min. **3 tahun**; bagian tidak diinvestasikan wajib disetor sendiri **PPh Final 10%** maks tgl **15** bulan berikutnya.
+
+---
+
+## 3. Ranjau PPN, PBB-P5L & Koreksi Fiskal Badan
+- **PPN (`PMK 131/2024` & Coretax):** Kode `04` (non-mewah efektif **11%**), `01` (barang mewah **12%**), `02/03` (WAPU > Rp2 jt Pemda / > Rp10 jt BUMN), `05` (besaran tertentu: kurir/AYDA/mobil bekas `1,1%`, emas `1,1%/1,65%` — **PM tidak bisa dikreditkan**), `07` (Tidak Dipungut → **PM bisa dikreditkan**), `08` (Dibebaskan → **PM tidak bisa dikreditkan**), `09` (Aktiva Ps 16D, kec. sedan/non-3M), KMS **2,2%** (tanpa tanah, >= 200 m²), mutasi antarcabang NITKU **bukan objek PPN**, Faktur Pajak > 3 bulan dianggap **tidak dibuat** (denda `1% DPP`, PM gagal kredit).
+- **PBB-P5L (`PMK 186/2019 jo. PMK 234/2022`):**
+  - Perkebunan / Perhutanan / Pertambangan: **NJKP SELALU 40%** (`0,2%` efektif) tanpa batas Rp1 M!
+  - **Sektor Lainnya** (perikanan/pipa/kabel/FSO perairan): `NJOP >= Rp1 M` → **NJKP 40% (`0,2%`)**; `NJOP < Rp1 M` → **NJKP 20% (`0,1%`)**!
+  - NJOPTKP `Rp12 jt` hanya **1× untuk objek terbesar**; denda **2%/bln maks 24 bln**; Pengurangan `PMK 129/2023` maks **75%/100%** (putus 4 bln, **tanpa syarat bebas tunggakan**); `PMK 71/2026` Ps 27A s.d. **1 Okt 2028**.
+- **PPh Badan & Koreksi Fiskal:** `PER-8/PJ/2025` mencabut `KEP-220` (mobil dinas & HP 3M **deductible 100%**); Dividen DN ke Badan DN **non-objek tanpa syarat kepemilikan 25%**; Penyusutan mulai **bulan pengeluaran** (`PMK 72/2023`: bangunan >20 thn boleh pakai masa manfaat pembukuan dgn pemberitahuan); Rugi fiskal **5 thn**; `31E` batas omzet `<= Rp50 M` menghitung **seluruh** omzet (termasuk final!); `Tbk 19%` wajib `>=40%`, `>=300` pihak, `<5%`, `>=183` hari; `PPh 24` **rugi LN tidak digabung**; `PPh 25` keluarkan penghasilan tidak teratur & angsuran PPh 25/29 tahun lalu.
+
+> **Tips Teknis CAT Hari-H:** Kalkulator bawaan aplikasi CAT sering kali berhitung secara sekuensial (tidak memprioritaskan `×` / `÷` dibanding `+` / `-`). Saat menghitung soal kombinasi `DPP + PPN - PPh` atau Gross-Up, hitung tiap langkah terpisah (`=` dulu sebelum lanjut operasi berikutnya)!
+"""
+
+
 def extract_title(md_text: str, fallback: str) -> str:
     for line in md_text.splitlines():
         s = line.strip()
@@ -73,7 +172,21 @@ def main():
             "level": "A & B",
             "title": "Ringkasan Perubahan Regulasi & Angka Kunci (Okt 2026)",
             "content": OCT_2026_SUMMARY.strip(),
-        }
+        },
+        {
+            "id": "master-jurnal-potput-ppn",
+            "category": "Master Jurnal",
+            "level": "A & B",
+            "title": "Master Jurnal Pajak: Kombinasi PPh Potput + PPN (Pembeli vs Penjual)",
+            "content": MASTER_JURNAL_SUMMARY.strip(),
+        },
+        {
+            "id": "buku-ranjau-ukp-2026",
+            "category": "Buku Ranjau",
+            "level": "A & B",
+            "title": "Buku Ranjau UKP 2026: PPh 21 Semua Tipe, PPN, PBB-P5L, Badan & OP",
+            "content": BUKU_RANJAU_SUMMARY.strip(),
+        },
     ]
 
     if CHEAT_SHEET_PATH.exists():

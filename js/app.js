@@ -492,7 +492,11 @@
         const endId = (i + 1) * 100;
         const st = packetStats[i];
         const suffix = st ? ` — ✓ Sudah Ujian (${st.count}× · Terbaik ${st.bestScore})` : ' — Belum';
-        const baseLabel = i === 0 ? `Paket ${i + 1} (Soal ${startId}–${endId} · Kurasi Awal)` : `Paket ${i + 1} (Soal ${startId}–${endId})`;
+        let baseLabel;
+        if (i === 0) baseLabel = `Paket ${i + 1} (Soal ${startId}–${endId} · Kurasi Awal)`;
+        else if (i === 10) baseLabel = `Paket ${i + 1} (Soal ${startId}–${endId} · Ranjau Jurnal Potput+PPN & PPh 21)`;
+        else if (i === 11) baseLabel = `Paket ${i + 1} (Soal ${startId}–${endId} · Ranjau PPN, PBB-P5L, Badan & OP)`;
+        else baseLabel = `Paket ${i + 1} (Soal ${startId}–${endId})`;
         opts.push(`<option value="${i}">${baseLabel}${suffix}</option>`);
       }
       packSel.innerHTML = opts.join('');
@@ -517,6 +521,9 @@
             cls = 'border-rose-300 bg-rose-50 text-rose-900 hover:border-rose-500';
           }
           sub = `✓ ${st.bestScore}`;
+        } else if (i >= 10) {
+          cls = 'border-indigo-300 bg-indigo-50/70 text-indigo-900 hover:border-[#1e3a8a]';
+          sub = i === 10 ? 'BARU · Jurnal' : 'BARU · Ranjau';
         }
         cards.push(`
           <button onclick="App.startCatPacket(${i})" title="Klik untuk mengerjakan Simulasi CAT Paket ${i + 1}" class="p-2 rounded-xl border ${cls} text-center transition">
