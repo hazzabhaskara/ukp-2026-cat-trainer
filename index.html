@@ -262,6 +262,7 @@
           <div class="text-xs font-semibold text-emerald-800">Soal Dikuasai</div>
           <div id="prog-mastered" class="text-2xl font-extrabold text-emerald-900 mt-0.5">0/1000</div>
           <div id="prog-mastered-sub" class="text-[11px] text-emerald-700 mt-0.5">0 soal pernah dicoba</div>
+          <button onclick="App.scrollToQuestionHistory('all')" class="mt-1.5 text-[11px] font-bold text-[#1e3a8a] hover:underline">Lihat rincian benar/salah ↓</button>
         </div>
         <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
           <div class="text-xs font-semibold text-slate-700">Drill Hitungan</div>
@@ -301,6 +302,33 @@
         </div>
       </div>
       <div id="progress-exam-list" class="space-y-2.5"></div>
+    </div>
+
+    <div id="progress-question-history-card" class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="font-bold text-base text-slate-900">Riwayat Benar / Salah Per Soal</h3>
+          <p class="text-xs text-slate-500">Daftar seluruh soal yang pernah Anda kerjakan beserta jawaban terakhir, kunci, dan pembahasan.</p>
+        </div>
+        <button id="btn-retry-wrong-progress" onclick="App.startWrongReviewQuiz()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shrink-0">🎯 Ulangi Soal Salah</button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+        <div class="flex flex-wrap gap-1.5">
+          <button data-qhist-btn="all" onclick="App.filterQuestionHistory('all')">Semua (<span id="qhist-count-all">0</span>)</button>
+          <button data-qhist-btn="wrong" onclick="App.filterQuestionHistory('wrong')">Masih Salah (<span id="qhist-count-wrong">0</span>)</button>
+          <button data-qhist-btn="correct" onclick="App.filterQuestionHistory('correct')">Sudah Benar (<span id="qhist-count-correct">0</span>)</button>
+        </div>
+        <select id="qhist-chapter-filter" onchange="App.renderQuestionHistory(true)" class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800">
+          <option value="ALL">Semua 7 Bab</option>
+        </select>
+      </div>
+
+      <div id="progress-question-list" class="space-y-3"></div>
+
+      <div id="qhist-load-more-wrap" class="hidden pt-3 text-center">
+        <button id="btn-qhist-more" onclick="App.loadMoreQuestionHistory()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">Tampilkan Lebih Banyak</button>
+      </div>
     </div>
   </section>
 

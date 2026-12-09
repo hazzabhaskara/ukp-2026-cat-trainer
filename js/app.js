@@ -6,6 +6,7 @@
   const STORAGE_DRILL_STATS = 'ukp_2026_drill_stats_v1';
   const STORAGE_AI_BANK = 'ukp_2026_ai_questions_v1';
   const STORAGE_BOOKMARKS = 'ukp_2026_bookmarks_v1';
+  const STORAGE_LEGACY_MIGRATED = 'ukp_2026_legacy_migrated_v1';
 
   const CHAPTERS = [
     'Bea Meterai',
@@ -37,6 +38,8 @@
   let activeMaterialId = null;
   let activeReviewRecord = null;
   let activeHistoryFilter = 'all';
+  let activeQuestionHistoryFilter = 'all';
+  let qHistLimit = 25;
 
   // Quiz state
   let quizState = {
@@ -109,6 +112,224 @@
     return copy;
   }
 
+  function inferPacketIndex(mode, title, questionIds) {
+    if (mode !== 'cat') return null;
+    const m = /Paket\s+(\d+)/i.exec(title || '');
+    if (m) {
+      const idx = Number(m[1]) - 1;
+      if (idx >= 0 && idx < Math.floor(baseQuestions.length / 100)) return idx;
+    }
+    if (Array.isArray(questionIds) && questionIds.length === 100) {
+      const idSet = new Set(questionIds.map(Number));
+      const totalPacks = Math.floor(baseQuestions.length / 100);
+      for (let i = 0; i < totalPacks; i++) {
+        const slice = baseQuestions.slice(i * 100, (i + 1) * 100);
+        if (slice.length === 100 && slice.every((q) => idSet.has(q.id))) {
+          return i;
+        }
+      }
+    }
+    return null;
+  }
+
+  function buildStatsFromSession(questionIds, answersObj) {
+    const chStats = {};
+    CHAPTERS.forEach((c) => { chStats[c] = { total: 0, correct: 0 }; });
+    const clStats = {};
+    CLUSTERS.forEach((c) => { clStats[c] = { total: 0, correct: 0 }; });
+
+    let total = 0;
+    let correct = 0;
+    let wrong = 0;
+    let blank = 0;
+    const ansMap = answersObj || {};
+
+    for (const qId of questionIds || []) {
+      const q = getQuestionById(qId);
+      if (!q) continue;
+      total++;
+      if (!chStats[q.chapter]) chStats[q.chapter] = { total: 0, correct: 0 };
+      chStats[q.chapter].total++;
+      if (q.cluster) {
+        if (!clStats[q.cluster]) clStats[q.cluster] = { total: 0, correct: 0 };
+        clStats[q.cluster].total++;
+      }
+      const ans = ansMap[qId];
+      if (ans === undefined) {
+        blank++;
+      } else if (ans === q.answer) {
+        correct++;
+        chStats[q.chapter].correct++;
+        if (q.cluster) clStats[q.cluster].correct++;
+      } else {
+        wrong++;
+      }
+    }
+    const score = total > 0 ? Math.round((correct / total) * 100) : 0;
+    return { total, correct, wrong, blank, score, chapterStats: chStats, clusterStats: clStats };
+  }
+
+  function migrateLegacyExamHistory() {
+    // Case 1: Recover exact finished session left in STORAGE_SESSION from pre-history versions
+    const saved = loadJsonStorage(STORAGE_SESSION, null);
+    if (saved && saved.finished === true && Array.isArray(saved.questionIds) && saved.questionIds.length > 0 && !saved._loggedToExamHistory) {
+      const answers = saved.answers || {};
+      const stats = buildStatsFromSession(saved.questionIds, answers);
+      let histModified = false;
+      for (const qId of saved.questionIds) {
+        const ans = answers[qId];
+        if (ans !== undefined && historyMap[qId] && historyMap[qId].lastAnswer === undefined) {
+          historyMap[qId].lastAnswer = ans;
+          histModified = true;
+        }
+      }
+      if (histModified) saveJsonStorage(STORAGE_HISTORY, historyMap);
+
+      const usedSeconds = Math.max(0, (Number(saved.totalSeconds) || 0) - (Number(saved.remainingSeconds) || 0));
+      const packetIndex = Number.isInteger(saved.packetIndex)
+        ? saved.packetIndex
+        : inferPacketIndex(saved.mode || 'cat', saved.title, saved.questionIds);
+      const record = {
+        id: saved.finishedAt ? (Date.parse(saved.finishedAt) || Date.now()) : Date.now(),
+        finishedAt: saved.finishedAt || new Date().toISOString(),
+        mode: saved.mode || 'cat',
+        packetIndex,
+        title: saved.title || `Simulasi CAT (${stats.total} Soal)`,
+        total: stats.total,
+        correct: stats.correct,
+        wrong: stats.wrong,
+        blank: stats.blank,
+        score: stats.score,
+        usedSeconds,
+        chapterStats: stats.chapterStats,
+        clusterStats: stats.clusterStats,
+        questionIds: [...saved.questionIds],
+        answers: { ...answers },
+        flags: { ...(saved.flags || {}) },
+        recoveredFromLegacy: true,
+      };
+
+      const isDuplicate = examHistory.some(
+        (e) => e.id === record.id || (
+          e.title === record.title &&
+          e.total === record.total &&
+          e.correct === record.correct &&
+          e.wrong === record.wrong &&
+          e.usedSeconds === record.usedSeconds
+        )
+      );
+      if (!isDuplicate) {
+        examHistory = [record, ...examHistory].slice(0, 200);
+        saveJsonStorage(STORAGE_EXAM_LOG, examHistory);
+      }
+      saved._loggedToExamHistory = true;
+      saveJsonStorage(STORAGE_SESSION, saved);
+      saveJsonStorage(STORAGE_LEGACY_MIGRATED, true);
+      return;
+    }
+
+    // Case 2: Reconstruct summary session(s) from STORAGE_HISTORY if examHistory is still empty
+    if (examHistory.length > 0 || loadJsonStorage(STORAGE_LEGACY_MIGRATED, false)) return;
+    const attemptedIds = Object.keys(historyMap)
+      .map(Number)
+      .filter((id) => historyMap[id]?.attempts > 0 && Boolean(getQuestionById(id)))
+      .sort((a, b) => a - b);
+    if (!attemptedIds.length) return;
+
+    const makeLegacySummaryRecord = (ids, mode, packetIndex, title, idOffset) => {
+      const chStats = {};
+      CHAPTERS.forEach((c) => { chStats[c] = { total: 0, correct: 0 }; });
+      const clStats = {};
+      CLUSTERS.forEach((c) => { clStats[c] = { total: 0, correct: 0 }; });
+
+      let correct = 0;
+      let wrong = 0;
+      const outcomes = {};
+      const answers = {};
+
+      for (const id of ids) {
+        const q = getQuestionById(id);
+        if (!q) continue;
+        const h = historyMap[id];
+        const isOk = Boolean(h && !h.lastWrong);
+        outcomes[id] = isOk;
+        if (h && Number.isInteger(h.lastAnswer)) answers[id] = h.lastAnswer;
+        if (!chStats[q.chapter]) chStats[q.chapter] = { total: 0, correct: 0 };
+        chStats[q.chapter].total++;
+        if (q.cluster) {
+          if (!clStats[q.cluster]) clStats[q.cluster] = { total: 0, correct: 0 };
+          clStats[q.cluster].total++;
+        }
+        if (isOk) {
+          correct++;
+          chStats[q.chapter].correct++;
+          if (q.cluster) clStats[q.cluster].correct++;
+        } else {
+          wrong++;
+        }
+      }
+      const total = ids.length;
+      return {
+        id: Date.now() - idOffset,
+        finishedAt: new Date().toISOString(),
+        mode,
+        packetIndex,
+        title,
+        total,
+        correct,
+        wrong,
+        blank: 0,
+        score: total > 0 ? Math.round((correct / total) * 100) : 0,
+        usedSeconds: 0,
+        chapterStats: chStats,
+        clusterStats: clStats,
+        questionIds: ids,
+        answers,
+        flags: {},
+        outcomes,
+        legacyFromHistoryMap: true,
+      };
+    };
+
+    const attemptedSet = new Set(attemptedIds);
+    const coveredSet = new Set();
+    const reconstructed = [];
+    const totalPacks = Math.floor(baseQuestions.length / 100);
+
+    for (let i = 0; i < totalPacks; i++) {
+      const slice = baseQuestions.slice(i * 100, (i + 1) * 100);
+      if (slice.length === 100 && slice.every((q) => attemptedSet.has(q.id))) {
+        const packIds = slice.map((q) => q.id);
+        packIds.forEach((id) => coveredSet.add(id));
+        reconstructed.push(
+          makeLegacySummaryRecord(
+            packIds,
+            'cat',
+            i,
+            `Simulasi CAT Paket ${i + 1} (Riwayat Terpulihkan)`,
+            reconstructed.length + 1
+          )
+        );
+      }
+    }
+
+    const remaining = attemptedIds.filter((id) => !coveredSet.has(id));
+    if (remaining.length > 0 || reconstructed.length === 0) {
+      const targetIds = remaining.length > 0 ? remaining : attemptedIds;
+      const mode = targetIds.length >= 100 ? 'cat' : 'practice';
+      const title = targetIds.length >= 100
+        ? `Simulasi CAT Sebelumnya (${targetIds.length} Soal · Terpulihkan)`
+        : `Latihan Sebelumnya (${targetIds.length} Soal · Terpulihkan)`;
+      reconstructed.push(makeLegacySummaryRecord(targetIds, mode, null, title, reconstructed.length + 1));
+    }
+
+    if (reconstructed.length) {
+      examHistory = [...reconstructed, ...examHistory].slice(0, 200);
+      saveJsonStorage(STORAGE_EXAM_LOG, examHistory);
+      saveJsonStorage(STORAGE_LEGACY_MIGRATED, true);
+    }
+  }
+
   // =========================================================================
   // INITIALIZATION
   // =========================================================================
@@ -143,6 +364,7 @@
     }
 
     rebuildPool();
+    migrateLegacyExamHistory();
     initHomeUI();
     initDrillUI();
     initAiUI();
@@ -220,6 +442,11 @@
     const chSel = $('custom-chapter-select');
     if (chSel) {
       chSel.innerHTML = '<option value="ALL">Semua 7 Bab</option>' +
+        CHAPTERS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    }
+    const qHistChSel = $('qhist-chapter-filter');
+    if (qHistChSel) {
+      qHistChSel.innerHTML = '<option value="ALL">Semua 7 Bab</option>' +
         CHAPTERS.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     }
 
@@ -724,7 +951,10 @@
   // =========================================================================
   function finishQuiz() {
     stopTimer();
+    const nowIso = new Date().toISOString();
     quizState.finished = true;
+    quizState.finishedAt = nowIso;
+    quizState._loggedToExamHistory = true;
     saveQuizSession();
 
     const total = quizState.questionIds.length;
@@ -753,6 +983,8 @@
       } else {
         const prev = historyMap[qId] || { attempts: 0, correct: 0, lastWrong: false };
         prev.attempts++;
+        prev.lastAnswer = ans;
+        prev.lastAt = nowIso;
         if (ans === q.answer) {
           correct++;
           prev.correct++;
@@ -770,12 +1002,15 @@
 
     const score = total > 0 ? Math.round((correct / total) * 100) : 0;
     const usedSeconds = Math.max(0, quizState.totalSeconds - quizState.remainingSeconds);
+    const packetIndex = Number.isInteger(quizState.packetIndex)
+      ? quizState.packetIndex
+      : inferPacketIndex(quizState.mode, quizState.title, quizState.questionIds);
 
     const record = {
       id: Date.now(),
-      finishedAt: new Date().toISOString(),
+      finishedAt: nowIso,
       mode: quizState.mode,
-      packetIndex: Number.isInteger(quizState.packetIndex) ? quizState.packetIndex : null,
+      packetIndex,
       title: quizState.title,
       total,
       correct,
@@ -786,14 +1021,21 @@
       chapterStats: chStats,
       clusterStats: clStats,
       questionIds: [...quizState.questionIds],
-      answers: { ...quizState.answers },
-      flags: { ...quizState.flags },
+      answers: { ...(quizState.answers || {}) },
+      flags: { ...(quizState.flags || {}) },
     };
 
     examHistory = [record, ...examHistory].slice(0, 200);
     saveJsonStorage(STORAGE_EXAM_LOG, examHistory);
 
     renderResultView(record);
+  }
+
+  function isRecordQuestionCorrect(rec, q) {
+    if (rec && rec.legacyFromHistoryMap) {
+      return rec.outcomes ? Boolean(rec.outcomes[q.id]) : Boolean(historyMap[q.id] && !historyMap[q.id].lastWrong);
+    }
+    return (rec?.answers || {})[q.id] === q.answer;
   }
 
   function renderResultView(record) {
@@ -822,7 +1064,9 @@
     $('res-correct').textContent = correct;
     $('res-wrong').textContent = wrong;
     $('res-blank').textContent = blank;
-    $('res-time').textContent = `${String(usedMin).padStart(2, '0')}:${String(usedRemSec).padStart(2, '0')}`;
+    $('res-time').textContent = (record.legacyFromHistoryMap && !usedSeconds)
+      ? '—'
+      : `${String(usedMin).padStart(2, '0')}:${String(usedRemSec).padStart(2, '0')}`;
 
     $('res-chapter-breakdown').innerHTML = Object.entries(chapterStats || {})
       .filter(([, s]) => s.total > 0)
@@ -867,7 +1111,7 @@
     const rec = activeReviewRecord || quizState;
     const wrongIds = (rec.questionIds || []).filter((qId) => {
       const q = getQuestionById(qId);
-      return q && (rec.answers || {})[qId] !== q.answer;
+      return q && !isRecordQuestionCorrect(rec, q);
     });
     if (!wrongIds.length) return;
     beginQuiz({
@@ -893,9 +1137,9 @@
     const letters = ['A', 'B', 'C', 'D'];
     const items = (rec.questionIds || [])
       .map((qId, idx) => ({ q: getQuestionById(qId), idx, userAns: recAns[qId], flagged: !!recFlags[qId] }))
-      .filter(({ q, userAns, flagged }) => {
+      .filter(({ q, flagged }) => {
         if (!q) return false;
-        if (type === 'wrong') return userAns !== q.answer;
+        if (type === 'wrong') return !isRecordQuestionCorrect(rec, q);
         if (type === 'flagged') return flagged;
         return true;
       });
@@ -906,13 +1150,24 @@
     }
 
     $('res-review-list').innerHTML = items.map(({ q, idx, userAns, flagged }) => {
-      const isCorrect = userAns === q.answer;
-      const isBlank = userAns === undefined;
+      const isCorrect = isRecordQuestionCorrect(rec, q);
+      const isBlank = !rec.legacyFromHistoryMap && userAns === undefined;
       const statusHtml = isCorrect
         ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Benar</span>'
         : isBlank
           ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-700">Kosong</span>'
           : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">Salah</span>';
+
+      let userAnsText;
+      if (userAns !== undefined && q.options[userAns] !== undefined) {
+        userAnsText = `${letters[userAns]}. ${esc(q.options[userAns])}`;
+      } else if (rec.legacyFromHistoryMap) {
+        userAnsText = isCorrect
+          ? `${letters[q.answer]}. ${esc(q.options[q.answer])} <span class="text-[11px] opacity-75">(tercatat benar)</span>`
+          : '<em>Pilihan salah (tercatat sebelum fitur penyimpanan opsi aktif)</em>';
+      } else {
+        userAnsText = '<em>Tidak dijawab</em>';
+      }
 
       return `
         <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5">
@@ -927,7 +1182,7 @@
           <p class="text-sm font-medium text-slate-900 mb-3 leading-relaxed">${esc(q.text)}</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 text-xs">
             <div class="p-2.5 rounded-xl border ${isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}">
-              <span class="font-bold">Jawaban Kamu:</span> ${isBlank ? '<em>Tidak dijawab</em>' : `${letters[userAns]}. ${esc(q.options[userAns])}`}
+              <span class="font-bold">Jawaban Kamu:</span> ${userAnsText}
             </div>
             <div class="p-2.5 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-900">
               <span class="font-bold">Kunci Jawaban:</span> ${letters[q.answer]}. ${esc(q.options[q.answer])}
@@ -1081,6 +1336,7 @@
     }).join('');
 
     filterExamHistory(activeHistoryFilter);
+    renderQuestionHistory(true);
   }
 
   function filterExamHistory(filterMode) {
@@ -1110,6 +1366,10 @@
         : rec.score >= 60
           ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">Lulus (PG 60)</span>'
           : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Belum Lulus</span>';
+      const recoveredBadge = (rec.recoveredFromLegacy || rec.legacyFromHistoryMap)
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Terpulihkan</span>'
+        : '';
+      const durationText = (rec.legacyFromHistoryMap && !rec.usedSeconds) ? '—' : formatDuration(rec.usedSeconds);
 
       return `
         <div class="p-4 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1117,9 +1377,10 @@
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-bold text-sm text-slate-900">${esc(rec.title)}</span>
               ${passBadge}
+              ${recoveredBadge}
             </div>
             <div class="text-xs text-slate-500">
-              ${esc(formatDateTime(rec.finishedAt))} · Benar <strong class="text-emerald-700">${rec.correct}</strong> / Salah <strong class="text-rose-700">${rec.wrong}</strong> / Kosong ${rec.blank} · Durasi ${formatDuration(rec.usedSeconds)}
+              ${esc(formatDateTime(rec.finishedAt))} · Benar <strong class="text-emerald-700">${rec.correct}</strong> / Salah <strong class="text-rose-700">${rec.wrong}</strong> / Kosong ${rec.blank} · Durasi ${durationText}
             </div>
           </div>
 
@@ -1134,6 +1395,146 @@
         </div>
       `;
     }).join('');
+  }
+
+  function findLastRecordedAnswer(qId) {
+    if (historyMap[qId] && Number.isInteger(historyMap[qId].lastAnswer)) {
+      return historyMap[qId].lastAnswer;
+    }
+    for (const rec of examHistory) {
+      if (rec.answers && Number.isInteger(rec.answers[qId])) {
+        return rec.answers[qId];
+      }
+    }
+    return undefined;
+  }
+
+  function filterQuestionHistory(mode) {
+    activeQuestionHistoryFilter = mode || 'all';
+    renderQuestionHistory(true);
+  }
+
+  function loadMoreQuestionHistory() {
+    qHistLimit += 25;
+    renderQuestionHistory(false);
+  }
+
+  function scrollToQuestionHistory(filterMode) {
+    if (filterMode) {
+      activeQuestionHistoryFilter = filterMode;
+      renderQuestionHistory(true);
+    }
+    const card = $('progress-question-history-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderQuestionHistory(resetLimit = false) {
+    if (resetLimit) qHistLimit = 25;
+
+    document.querySelectorAll('[data-qhist-btn]').forEach((b) => {
+      const active = b.getAttribute('data-qhist-btn') === activeQuestionHistoryFilter;
+      b.className = active
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1e3a8a] text-white transition'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+    });
+
+    const attemptedQs = allQuestions.filter((q) => historyMap[q.id]?.attempts > 0);
+    const wrongCount = attemptedQs.filter((q) => historyMap[q.id]?.lastWrong).length;
+    const correctCount = attemptedQs.length - wrongCount;
+
+    $('qhist-count-all').textContent = attemptedQs.length.toLocaleString('id-ID');
+    $('qhist-count-wrong').textContent = wrongCount.toLocaleString('id-ID');
+    $('qhist-count-correct').textContent = correctCount.toLocaleString('id-ID');
+
+    const retryBtn = $('btn-retry-wrong-progress');
+    if (retryBtn) {
+      retryBtn.disabled = wrongCount === 0;
+      retryBtn.classList.toggle('opacity-40', wrongCount === 0);
+      retryBtn.classList.toggle('cursor-not-allowed', wrongCount === 0);
+      retryBtn.textContent = wrongCount > 0 ? `🎯 Ulangi ${wrongCount} Soal Salah` : '🎯 Tidak Ada Soal Salah';
+    }
+
+    const chFilter = $('qhist-chapter-filter')?.value || 'ALL';
+    const filtered = attemptedQs.filter((q) => {
+      const h = historyMap[q.id];
+      if (activeQuestionHistoryFilter === 'wrong' && !h.lastWrong) return false;
+      if (activeQuestionHistoryFilter === 'correct' && h.lastWrong) return false;
+      if (chFilter !== 'ALL' && q.chapter !== chFilter) return false;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (activeQuestionHistoryFilter === 'all') {
+        const aw = historyMap[a.id]?.lastWrong ? 0 : 1;
+        const bw = historyMap[b.id]?.lastWrong ? 0 : 1;
+        if (aw !== bw) return aw - bw;
+      }
+      return (a.id || 0) - (b.id || 0);
+    });
+
+    const listEl = $('progress-question-list');
+    const moreWrap = $('qhist-load-more-wrap');
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="p-8 text-center text-xs sm:text-sm text-slate-500 bg-slate-50 rounded-xl border border-slate-200">Belum ada soal yang tercatat pada filter ini.</div>';
+      if (moreWrap) moreWrap.classList.add('hidden');
+      return;
+    }
+
+    const letters = ['A', 'B', 'C', 'D'];
+    const shownItems = filtered.slice(0, qHistLimit);
+
+    listEl.innerHTML = shownItems.map((q) => {
+      const h = historyMap[q.id];
+      const isCorrect = !h.lastWrong;
+      const lastAns = findLastRecordedAnswer(q.id);
+      const statusHtml = isCorrect
+        ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✓ Benar</span>'
+        : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">✕ Salah</span>';
+
+      let userAnsHtml;
+      if (lastAns !== undefined && q.options[lastAns] !== undefined) {
+        userAnsHtml = `${letters[lastAns]}. ${esc(q.options[lastAns])}`;
+      } else if (isCorrect) {
+        userAnsHtml = `${letters[q.answer]}. ${esc(q.options[q.answer])} <span class="text-[11px] opacity-75">(tercatat benar)</span>`;
+      } else {
+        userAnsHtml = '<em>Pilihan salah (tercatat sebelum fitur penyimpanan opsi aktif)</em>';
+      }
+
+      return `
+        <div class="p-4 rounded-xl border ${isCorrect ? 'border-slate-200 bg-white' : 'border-rose-200 bg-rose-50/20'} space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-bold">#${q.id}</span>
+              <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 text-[11px] font-semibold">${esc(q.chapter)}</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium">Tingkat ${esc(q.level)}</span>
+              <span class="text-[11px] text-slate-500">${h.attempts}× dicoba · ${h.correct} benar</span>
+            </div>
+            ${statusHtml}
+          </div>
+          <p class="text-xs sm:text-sm font-medium text-slate-900 leading-relaxed">${esc(q.text)}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-xl border ${isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}">
+              <span class="font-bold">Jawaban Terakhir Kamu:</span> ${userAnsHtml}
+            </div>
+            <div class="p-2.5 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-900">
+              <span class="font-bold">Kunci Jawaban:</span> ${letters[q.answer]}. ${esc(q.options[q.answer])}
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+            <strong class="text-slate-900">Pembahasan:</strong> ${esc(q.explanation)}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    if (moreWrap) {
+      if (qHistLimit >= filtered.length) {
+        moreWrap.classList.add('hidden');
+      } else {
+        moreWrap.classList.remove('hidden');
+        $('btn-qhist-more').textContent = `Tampilkan Lebih Banyak (${shownItems.length}/${filtered.length})`;
+      }
+    }
   }
 
   function viewPastExam(examId) {
@@ -1239,6 +1640,9 @@
       localStorage.removeItem(STORAGE_EXAM_LOG);
       localStorage.removeItem(STORAGE_DRILL_STATS);
       localStorage.removeItem(STORAGE_SESSION);
+      localStorage.removeItem(STORAGE_LEGACY_MIGRATED);
+      activeQuestionHistoryFilter = 'all';
+      qHistLimit = 25;
       refreshHomeStats();
       renderDrillQuestion();
       renderProgressTab('all');
@@ -1746,6 +2150,10 @@
     retryWrongQuestions,
     filterReview,
     filterExamHistory,
+    filterQuestionHistory,
+    renderQuestionHistory,
+    loadMoreQuestionHistory,
+    scrollToQuestionHistory,
     viewPastExam,
     deleteExamRecord,
     exportProgressBackup,

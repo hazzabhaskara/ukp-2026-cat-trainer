@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ukp-2026-cache-v2';
+const CACHE_NAME = 'ukp-2026-cache-v3';
 const ASSETS = [
   './',
   './index.html',
